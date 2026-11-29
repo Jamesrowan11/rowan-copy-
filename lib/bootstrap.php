@@ -28,6 +28,7 @@ require_once __DIR__ . '/zoho.php';
 require_once __DIR__ . '/zohomail.php';
 require_once __DIR__ . '/mailbilling.php';
 require_once __DIR__ . '/clientportal.php';
+require_once __DIR__ . '/docs.php';
 require_once RC_ROOT . '/vendor/autoload.php';
 
 function cfg(string $key, mixed $default = null): mixed
