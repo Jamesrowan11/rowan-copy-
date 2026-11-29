@@ -164,6 +164,22 @@ function Why() {
   );
 }
 
+function Verse() {
+  return (
+    <section aria-label="Our guiding verse" className="bg-navy py-20 text-white md:py-28">
+      <Reveal>
+        <figure className="container-x mx-auto max-w-3xl text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-copper">What guides our work</p>
+          <blockquote className="mt-6 font-serif text-3xl leading-snug md:text-4xl">
+            &ldquo;Commit to the <span style={{ fontVariant: "small-caps" }}>Lord</span> whatever you do, and he will establish your plans.&rdquo;
+          </blockquote>
+          <figcaption className="mt-5 text-sm text-white/70">Proverbs 16:3 (NIV)</figcaption>
+        </figure>
+      </Reveal>
+    </section>
+  );
+}
+
 function Home() {
   return (
     <>
@@ -179,6 +195,7 @@ function Home() {
       </section>
       <BuilderPinned />
       <Why />
+      <Verse />
       <ClosingCta />
     </>
   );

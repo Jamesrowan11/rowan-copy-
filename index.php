@@ -141,6 +141,14 @@ page_header('Clean copy and websites for small businesses', 'home',
   </div>
 </section>
 
+<section class="m-verse" aria-label="Our guiding verse">
+  <figure class="m-wrap">
+    <p class="eyebrow">What guides our work</p>
+    <blockquote>&ldquo;Commit to the <span class="sc">Lord</span> whatever you do, and he will establish your plans.&rdquo;</blockquote>
+    <figcaption>Proverbs 16:3 (NIV)</figcaption>
+  </figure>
+</section>
+
 <section class="m-wrap m-section">
   <div class="m-cta">
     <h2>Tell us what you need.</h2>
