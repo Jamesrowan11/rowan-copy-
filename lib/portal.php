@@ -90,8 +90,9 @@ function portal_palette(array $user, array $nav): array
         $out[] = ['label' => 'Edit ' . $s['name'], 'hint' => 'Website', 'url' => base_url('editor.php?id=' . $s['id'])];
     }
     $out[] = ['label' => 'Build a new website', 'hint' => 'Action', 'url' => base_url('dashboard.php#new-site')];
+    $out[] = ['label' => 'Help & how-to guides', 'hint' => 'Docs', 'url' => help_url()];
     if (support_url() !== '') {
-        $out[] = ['label' => 'Help', 'hint' => 'Support', 'url' => support_url()];
+        $out[] = ['label' => 'Contact support', 'hint' => 'Support', 'url' => support_url()];
     }
     return $out;
 }
@@ -123,9 +124,7 @@ function portal_shell_open(array $user, string $current, ?array $flash): void
           <?php if ($badge): ?><span class="sb-badge" aria-label="<?= $badge ?> unread"><?= $badge ?></span><?php endif; ?>
         </a>
       <?php endforeach; ?>
-      <?php if (support_url() !== ''): ?>
-        <a href="<?= h(support_url()) ?>" target="_blank" rel="noopener" title="Help"><?= icon('help') ?><span class="sb-label">Help</span></a>
-      <?php endif; ?>
+      <a href="<?= h(help_url()) ?>" target="_blank" rel="noopener" title="Help & how-to guides"><?= icon('help') ?><span class="sb-label">Help &amp; guides</span></a>
     </nav>
     <div class="sb-bottom">
       <button type="button" class="sb-collapse" data-sidebar-collapse><?= icon('collapse') ?><span class="sb-label">Collapse</span></button>
