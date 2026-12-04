@@ -149,6 +149,33 @@ function finish_domain_setup(int $orderId): void
     }
 }
 
+/**
+ * Staff registered the domain by hand (e.g. the API account had no funds):
+ * mark the order done without registering it again or touching its DNS, and
+ * show the customer's chosen website on it.
+ */
+function mark_order_registered_by_hand(int $orderId, string $expires): void
+{
+    $order = domain_order($orderId);
+    if (!$order || !in_array($order['status'], ['failed', 'pending', 'paid', 'registering'], true)) {
+        throw new RuntimeException('Only orders that failed or are stuck can be marked as registered by hand.');
+    }
+    $t = strtotime($expires . ' 12:00 UTC');
+    if (!$t || $t < time()) {
+        throw new RuntimeException('Enter the domain\'s expiry date (from Name.com).');
+    }
+    set_order($orderId, ['status' => 'active', 'expires_at' => gmdate('Y-m-d H:i:s', $t), 'error' => null]);
+    if ($order['site_id']) {
+        $taken = db()->prepare('SELECT id FROM sites WHERE custom_domain = ? AND id != ?');
+        $taken->execute([$order['domain'], $order['site_id']]);
+        if (!$taken->fetchColumn()) {
+            db()->prepare('UPDATE sites SET custom_domain = ?, domain_connected_at = COALESCE(domain_connected_at, CURRENT_TIMESTAMP) WHERE id = ? AND user_id = ?')
+                ->execute([$order['domain'], $order['site_id'], $order['user_id']]);
+            sync_site_hosting((int) $order['site_id']);
+        }
+    }
+}
+
 function notify_domain_problem(array $order, ?array $user, string $reason, bool $registrationFailed): void
 {
     $admins = array_filter(array_merge((array) cfg('admin_emails', []), [(string) cfg('contact_email', '')]));
