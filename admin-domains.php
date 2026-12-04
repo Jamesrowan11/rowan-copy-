@@ -26,6 +26,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
                 break;
+            case 'switch_site':
+                flash(switch_domain_site((int) ($_POST['order_id'] ?? 0), (int) ($_POST['site_id'] ?? 0) ?: null));
+                break;
             case 'retry_register':
                 if (!$isAdmin) {
                     throw new RuntimeException('Admins only.');
@@ -66,7 +69,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $custom = db()->query("SELECT s.id, s.name, s.custom_domain, s.domain_connected_at, s.published_version_id, u.email
     FROM sites s JOIN users u ON u.id = s.user_id WHERE s.custom_domain IS NOT NULL AND s.custom_domain != '' ORDER BY s.domain_connected_at IS NOT NULL, s.updated_at DESC")->fetchAll();
-$orders = db()->query("SELECT d.*, u.email FROM domain_orders d JOIN users u ON u.id = d.user_id WHERE d.status != 'pending' ORDER BY d.id DESC LIMIT 200")->fetchAll();
+// Pending orders are included: one can be stuck there if checkout finished but registration never ran.
+$orders = db()->query("SELECT d.*, u.email FROM domain_orders d JOIN users u ON u.id = d.user_id ORDER BY d.id DESC LIMIT 200")->fetchAll();
+$sitesByUser = [];
+foreach (db()->query('SELECT id, user_id, name, published_version_id FROM sites ORDER BY name') as $row) {
+    $sitesByUser[(int) $row['user_id']][] = $row;
+}
 
 page_header('Domains (staff)');
 ?>
@@ -109,13 +117,23 @@ page_header('Domains (staff)');
   <h2>Domains sold</h2>
   <?php if (!$orders): ?><p class="muted">None yet.</p><?php else: ?>
   <div class="table-wrap"><table>
-    <tr><th>Domain</th><th>Customer</th><th>Price</th><th>Status</th><th>Renews</th><th></th></tr>
+    <tr><th>Domain</th><th>Customer</th><th>Price</th><th>Status</th><th>Renews</th><th>Shows</th><th></th></tr>
     <?php foreach ($orders as $o): ?>
       <tr>
         <td><?= h($o['domain']) ?></td><td><?= h($o['email']) ?></td>
         <td>$<?= number_format($o['price_cents'] / 100, 2) ?>/yr<br><span class="muted small">cost $<?= number_format((float) $o['wholesale'], 2) ?></span></td>
         <td><?= h($o['status']) ?><?= $o['error'] ? '<br><span class="muted small">' . h($o['error']) . '</span>' : '' ?></td>
         <td><?= $o['expires_at'] ? h(substr($o['expires_at'], 0, 10)) : '' ?><?= $o['autorenew'] ? '' : '<br><span class="muted small">auto-renew off</span>' ?></td>
+        <td>
+          <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="action" value="switch_site"><input type="hidden" name="order_id" value="<?= (int) $o['id'] ?>">
+            <select name="site_id" aria-label="Website shown on <?= h($o['domain']) ?>">
+              <option value="">No website</option>
+              <?php foreach ($sitesByUser[(int) $o['user_id']] ?? [] as $cs): ?>
+                <option value="<?= (int) $cs['id'] ?>" <?= (int) $o['site_id'] === (int) $cs['id'] ? 'selected' : '' ?>><?= h($cs['name']) ?><?= $cs['published_version_id'] ? '' : ' (not published)' ?></option>
+              <?php endforeach; ?>
+            </select>
+            <button class="btn btn-ghost btn-sm">Switch</button></form>
+        </td>
         <td class="admin-actions">
           <?php if ($o['status'] === 'failed' && $isAdmin): ?>
             <form method="post" onsubmit="return confirm('Try registering <?= h($o['domain']) ?> again? This charges your Name.com account.')"><?= csrf_field() ?>
