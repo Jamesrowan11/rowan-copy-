@@ -176,6 +176,61 @@ function mark_order_registered_by_hand(int $orderId, string $expires): void
     }
 }
 
+/**
+ * Show a different website on a domain bought through Rowan Copy (or none).
+ * The domain is taken off whichever site had it; the chosen site (one of the
+ * same customer's) gets it and is republished. A site that had another domain
+ * of its own loses that one. Returns a message for the person.
+ */
+function switch_domain_site(int $orderId, ?int $siteId): string
+{
+    $order = domain_order($orderId);
+    if (!$order) {
+        throw new RuntimeException('Domain not found.');
+    }
+    $domain = (string) $order['domain'];
+    $target = null;
+    if ($siteId) {
+        $stmt = db()->prepare('SELECT * FROM sites WHERE id = ? AND user_id = ?');
+        $stmt->execute([$siteId, $order['user_id']]);
+        $target = $stmt->fetch() ?: null;
+        if (!$target) {
+            throw new RuntimeException('Pick one of the customer\'s own websites.');
+        }
+    }
+    // Take the domain off any other site that has it.
+    $stmt = db()->prepare('SELECT * FROM sites WHERE custom_domain IN (?, ?)');
+    $stmt->execute([$domain, 'www.' . $domain]);
+    foreach ($stmt->fetchAll() as $old) {
+        if ($target && (int) $old['id'] === (int) $target['id']) {
+            continue;
+        }
+        disconnect_custom_domain($old);
+        db()->prepare('UPDATE sites SET custom_domain = NULL WHERE id = ?')->execute([$old['id']]);
+    }
+    set_order($orderId, ['site_id' => $target ? (int) $target['id'] : null]);
+    if (!$target) {
+        return "$domain no longer shows a website.";
+    }
+    // The chosen site may have had a different domain; that one is released.
+    if ((string) $target['custom_domain'] !== '' && site_host((string) $target['custom_domain']) !== $domain) {
+        disconnect_custom_domain($target);
+    }
+    $live = in_array($order['status'], ['active', 'registered', 'setup_failed'], true);
+    db()->prepare('UPDATE sites SET custom_domain = ?, domain_connected_at = ' . ($live ? 'CURRENT_TIMESTAMP' : 'NULL') . ' WHERE id = ?')
+        ->execute([$domain, $target['id']]);
+    if (!$live) {
+        return "$domain will show {$target['name']} once it's registered.";
+    }
+    $err = sync_site_hosting((int) $target['id']);
+    if ($err) {
+        throw new RuntimeException("$domain was switched to {$target['name']}, but publishing it hit a problem: $err");
+    }
+    return $target['published_version_id']
+        ? "$domain now shows {$target['name']}. Give it a minute or two."
+        : "$domain is now set to {$target['name']}, which isn't published yet. Publish it to put it live.";
+}
+
 function notify_domain_problem(array $order, ?array $user, string $reason, bool $registrationFailed): void
 {
     $admins = array_filter(array_merge((array) cfg('admin_emails', []), [(string) cfg('contact_email', '')]));

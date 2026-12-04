@@ -69,6 +69,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash($off ? "{$order['domain']} won't renew. It stays yours until it expires." : "{$order['domain']} will renew automatically each year.");
             }
             redirect('domains.php');
+        } elseif ($action === 'switch_site') {
+            $own = db()->prepare('SELECT id FROM domain_orders WHERE id = ? AND user_id = ?');
+            $own->execute([(int) ($_POST['order_id'] ?? 0), $user['id']]);
+            if ($own->fetchColumn()) {
+                try {
+                    flash(switch_domain_site((int) $_POST['order_id'], (int) ($_POST['site_id'] ?? 0) ?: null));
+                } catch (RuntimeException $e) {
+                    flash($e->getMessage(), 'err');
+                }
+            }
+            redirect('domains.php');
         }
     } catch (RegistrarError $e) {
         $errors['form'] = $e->getMessage();
@@ -234,9 +245,18 @@ page_header('Domains');
             <div class="tags">
               <?= $statusTag($o) ?>
               <?php if ($o['expires_at']): ?><span class="tag"><?= $o['autorenew'] ? 'Renews' : 'Expires' ?> <?= h(date('M j, Y', strtotime($o['expires_at'] . ' UTC'))) ?></span><?php endif; ?>
-              <?php if ($o['site_name']): ?><span class="tag">Shows <?= h($o['site_name']) ?></span><?php endif; ?>
             </div>
           </div>
+          <?php if ($mySites): ?>
+            <form method="post" class="site-pick"><?= csrf_field() ?><input type="hidden" name="action" value="switch_site"><input type="hidden" name="order_id" value="<?= (int) $o['id'] ?>">
+              <label class="sr-only" for="pick-<?= (int) $o['id'] ?>">Website shown on <?= h($o['domain']) ?></label>
+              <select id="pick-<?= (int) $o['id'] ?>" name="site_id" onchange="this.form.requestSubmit()">
+                <option value="">Shows no website</option>
+                <?php foreach ($mySites as $ms): ?><option value="<?= (int) $ms['id'] ?>" <?= (int) $o['site_id'] === (int) $ms['id'] ? 'selected' : '' ?>>Shows <?= h($ms['name']) ?></option><?php endforeach; ?>
+              </select>
+              <noscript><button class="btn btn-ghost btn-sm">Switch</button></noscript>
+            </form>
+          <?php endif; ?>
           <?php if ($o['stripe_subscription_id'] && in_array($o['status'], ['active', 'registered', 'setup_failed', 'expiring'], true)): ?>
             <form method="post" class="switch-form"<?= $o['autorenew'] ? ' data-confirm="Turn off auto-renew? The domain will expire at the end of its year and could be bought by someone else."' : '' ?>>
               <?= csrf_field() ?><input type="hidden" name="order_id" value="<?= (int) $o['id'] ?>">
