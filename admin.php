@@ -6,7 +6,7 @@ require __DIR__ . '/lib/layout.php';
 
 $user = require_staff();
 $isAdmin = is_admin($user);
-const ADMIN_ONLY_ACTIONS = ['suspend', 'unsuspend', 'set_limit', 'set_plan', 'takedown', 'restore_site'];
+const ADMIN_ONLY_ACTIONS = ['suspend', 'unsuspend', 'set_limit', 'set_plan', 'takedown', 'restore_site', 'delete_user', 'delete_spam'];
 
 $resetLink = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -29,6 +29,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     switch ($action) {
+        case 'delete_user':
+            $t = $pdo->prepare('SELECT email, role FROM users WHERE id = ?');
+            $t->execute([$uid]);
+            $target = $t->fetch();
+            if (!$target) {
+                break;
+            }
+            if ($uid === (int) $user['id'] || user_role($target) === 'admin') {
+                flash('Admins (including you) can\'t be deleted here. Change their role on the Team page first.', 'err');
+                break;
+            }
+            if (strtolower(trim((string) ($_POST['confirm_email'] ?? ''))) !== strtolower($target['email'])) {
+                flash('To delete an account, type its email address exactly.', 'err');
+                break;
+            }
+            delete_user_account($uid);
+            flash($target['email'] . ' was deleted, with its websites, messages and email accounts. Any subscriptions were cancelled.');
+            break;
+        case 'delete_spam':
+            $n = 0;
+            foreach (likely_spam_accounts() as $sp) {
+                delete_user_account((int) $sp['id']);
+                $n++;
+            }
+            flash($n ? "Deleted $n likely spam account" . ($n === 1 ? '' : 's') . '.' : 'No likely spam accounts to delete.');
+            break;
         case 'suspend':
             if ($uid === (int) $user['id']) {
                 flash('You can\'t suspend yourself.', 'err');
@@ -170,6 +196,13 @@ page_header('Admin');
     </table></div>
   <?php endif; ?>
 
+  <?php if ($isAdmin && ($spamAccounts = likely_spam_accounts())): ?>
+    <div class="notice">
+      <span><strong><?= count($spamAccounts) ?> likely spam account<?= count($spamAccounts) === 1 ? '' : 's' ?></strong>: email never confirmed, no websites, never paid, older than 2 days.
+        <details><summary class="link small">Show them</summary><span class="small"><?= h(implode(', ', array_map(fn ($a) => $a['email'], array_slice($spamAccounts, 0, 100)))) ?><?= count($spamAccounts) > 100 ? '…' : '' ?></span></details></span>
+      <?= admin_button('delete_spam', 'Delete them', [], 'Delete ' . count($spamAccounts) . ' likely spam accounts? This cannot be undone.') ?>
+    </div>
+  <?php endif; ?>
   <h2>Customers</h2>
   <div class="table-wrap"><table>
     <tr><th>Name</th><th>Email</th><th>Plan</th><th>Joined</th><th>Sites</th><th>AI runs / limit</th><th>Actions</th></tr>
@@ -203,6 +236,14 @@ page_header('Admin');
           <?= $r['suspended']
               ? admin_button('unsuspend', 'Unsuspend', ['user_id' => $r['id']])
               : admin_button('suspend', 'Suspend', ['user_id' => $r['id']], 'Suspend this customer? Their sites go offline.') ?>
+          <?php if ((int) $r['id'] !== (int) $user['id'] && user_role($r) !== 'admin'): ?>
+            <details class="del-user"><summary class="btn btn-ghost btn-sm btn-danger-text">Delete</summary>
+              <form method="post" class="inline-form"><?= csrf_field() ?><input type="hidden" name="action" value="delete_user"><input type="hidden" name="user_id" value="<?= (int) $r['id'] ?>">
+                <label class="small">Type <strong><?= h($r['email']) ?></strong> to delete this account, its websites, messages and email accounts, and cancel its subscriptions. This can't be undone.
+                  <input name="confirm_email" autocomplete="off" required></label>
+                <button class="btn btn-danger btn-sm">Delete forever</button></form>
+            </details>
+          <?php endif; ?>
           <?php endif; ?>
         </td>
       </tr>

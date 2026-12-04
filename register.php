@@ -15,10 +15,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = strtolower(post_str('email', 200));
     $password = (string) ($_POST['password'] ?? '');
 
+    $spam = spam_check('register');
     if (!cfg('allow_signups', true)) {
         $error = 'Sign-ups are closed right now.';
     } elseif (!throttle('register:' . client_ip(), 5, 3600)) {
         $error = 'Too many sign-ups from your network. Please try again later.';
+    } elseif ($spam === 'old') {
+        $error = 'This page was open for a long time. Please try again.';
+    } elseif ($spam !== 'ok' || spam_name($name)) {
+        error_log('Rowan Copy: sign-up blocked (' . ($spam !== 'ok' ? $spam : 'name') . ') ip=' . client_ip());
+        $error = 'Something went wrong. Please wait a moment and try again.';
+    } elseif (spam_email($email)) {
+        $error = 'Please use your regular email address. Temporary inboxes can\'t be used.';
+    } elseif (!throttle('register-all', (int) cfg('max_signups_per_hour', 40), 3600)) {
+        error_log('Rowan Copy: site-wide sign-up cap reached');
+        $error = 'Lots of people are signing up right now. Please try again in a little while.';
     } elseif ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = 'Please enter your name and a valid email address.';
     } elseif (empty($_POST['agree'])) {
@@ -61,7 +72,7 @@ page_header('Create your account', 'auth');
   <?php endif; ?>
   <?php if ($error): ?><p class="error"><?= h($error) ?></p><?php endif; ?>
   <form method="post">
-    <?= csrf_field() ?>
+    <?= csrf_field() ?><?= spam_fields('register') ?>
     <?php if ($referrer): ?><input type="hidden" name="ref" value="<?= h($refCode) ?>"><?php endif; ?>
     <label>Your name <input name="name" required maxlength="100" value="<?= h($name) ?>" autocomplete="name"></label>
     <label>Email <input type="email" name="email" required maxlength="200" value="<?= h($email) ?>" autocomplete="email"></label>

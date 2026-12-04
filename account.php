@@ -63,32 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!password_verify((string) ($_POST['confirm_password'] ?? ''), (string) $stmt->fetchColumn())) {
             $error = 'Enter your password to delete your account.';
         } else {
-            $sites = db()->prepare('SELECT id, custom_domain FROM sites WHERE user_id = ?');
-            $sites->execute([$user['id']]);
-            foreach ($sites->fetchAll() as $s) {
-                $siteId = (int) $s['id'];
-                remove_site_hosting($s);
-                array_map('unlink', glob(uploads_dir((int) $siteId) . '/*') ?: []);
-                @rmdir(uploads_dir((int) $siteId));
-            }
-            try { // stop billing their website Portals
-                $portals = db()->prepare("SELECT portal_subscription_id FROM sites WHERE user_id = ? AND portal_status IN ('active', 'trialing', 'past_due')");
-                $portals->execute([$user['id']]);
-                foreach ($portals->fetchAll(PDO::FETCH_COLUMN) as $subId) {
-                    stripe()->subscriptions->cancel((string) $subId, ['prorate' => true, 'invoice_now' => true]);
-                }
-            } catch (Throwable $e) {
-                error_log('Rowan Copy: cancel portals on account delete: ' . $e->getMessage());
-            }
-            try { // stop billing their email accounts
-                if ($mailSub = mail_subscription($user)) {
-                    stripe()->subscriptions->cancel($mailSub->id, ['prorate' => true, 'invoice_now' => true]);
-                }
-            } catch (Throwable $e) {
-                error_log('Rowan Copy: cancel email billing on account delete: ' . $e->getMessage());
-            }
-            mail_cleanup_user((int) $user['id']); // their Zoho mailboxes and domains
-            db()->prepare('DELETE FROM users WHERE id = ?')->execute([$user['id']]);
+            delete_user_account((int) $user['id']);
             $_SESSION = [];
             session_destroy();
             redirect('');
