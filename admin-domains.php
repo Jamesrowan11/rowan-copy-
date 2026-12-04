@@ -36,6 +36,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $o = domain_order($id);
                 flash("{$o['domain']}: " . ($o['status'] === 'active' ? 'registered and set up.' : 'still not done: ' . $o['error']), $o['status'] === 'active' ? 'ok' : 'err');
                 break;
+            case 'registered_by_hand':
+                if (!$isAdmin) {
+                    throw new RuntimeException('Admins only.');
+                }
+                $id = (int) ($_POST['order_id'] ?? 0);
+                mark_order_registered_by_hand($id, (string) ($_POST['expires'] ?? ''));
+                flash(domain_order($id)['domain'] . ' marked as registered. The customer\'s Domains page now shows it as connected.');
+                break;
             case 'retry_setup':
                 $id = (int) ($_POST['order_id'] ?? 0);
                 finish_domain_setup($id);
@@ -112,6 +120,12 @@ page_header('Domains (staff)');
           <?php if ($o['status'] === 'failed' && $isAdmin): ?>
             <form method="post" onsubmit="return confirm('Try registering <?= h($o['domain']) ?> again? This charges your Name.com account.')"><?= csrf_field() ?>
               <input type="hidden" name="action" value="retry_register"><input type="hidden" name="order_id" value="<?= (int) $o['id'] ?>"><button class="btn btn-sm">Retry registration</button></form>
+            <details class="by-hand"><summary class="link small">I registered it by hand</summary>
+              <form method="post" class="inline-form" onsubmit="return confirm('Mark <?= h($o['domain']) ?> as registered? Rowan Copy won\'t try to register it again.')"><?= csrf_field() ?>
+                <input type="hidden" name="action" value="registered_by_hand"><input type="hidden" name="order_id" value="<?= (int) $o['id'] ?>">
+                <label class="small">Expires (from Name.com) <input type="date" name="expires" required value="<?= h(gmdate('Y-m-d', strtotime('+1 year'))) ?>"></label>
+                <button class="btn btn-sm">Mark as registered</button></form>
+            </details>
           <?php elseif ($o['status'] === 'setup_failed'): ?>
             <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="retry_setup"><input type="hidden" name="order_id" value="<?= (int) $o['id'] ?>"><button class="btn btn-sm">Retry setup</button></form>
           <?php endif; ?>
