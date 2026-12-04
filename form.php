@@ -35,6 +35,13 @@ if (!throttle('form:' . $site['id'] . ':' . client_ip(), 5, 600)) {
     thanks_page('Please slow down', 'You have sent several messages already. Please try again in a few minutes.', $back);
 }
 
+// Link spam: real enquiries rarely contain more than a couple of links.
+$allText = implode(' ', array_map(fn ($v) => is_string($v) ? $v : '', $_POST));
+if (preg_match_all('~https?://|www\.|\[url~i', $allText) > 2) {
+    error_log('Rowan Copy: form message dropped as link spam, site ' . $site['id']);
+    thanks_page('Thank you!', 'Your message was sent.', $back);
+}
+
 $fields = [];
 foreach ($_POST as $key => $value) {
     if (count($fields) >= 25 || str_starts_with((string) $key, '_')) {

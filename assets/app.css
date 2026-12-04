@@ -1023,3 +1023,4 @@ button.chip { border: 0; font-family: inherit; }
 .site-pick { margin: 0; }
 .site-pick select { margin: 0; padding: 7px 10px; border-radius: 10px; font-size: .88rem; max-width: 220px; }
 @media (max-width: 760px) { .site-pick, .site-pick select { width: 100%; max-width: none; } }
+.del-user { display: inline-block; } .del-user[open] { display: block; margin-top: 6px; } .del-user form { margin-top: 6px; } .del-user summary { list-style: none; } .del-user summary::-webkit-details-marker { display: none; }
