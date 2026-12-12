@@ -4,7 +4,7 @@
 // Every email the app sends (sign-up, password reset, contact-form alerts,
 // quotes, billing, domains, team invites) goes through send_email() here.
 //   - ZeptoMail (Zoho's transactional email API) when ZEPTOMAIL_TOKEN is set.
-//   - Otherwise PHP mail(), i.e. the Plesk server's own mail system (today).
+//   - Otherwise PHP mail(), the server's own mail system (a fallback; set ZEPTOMAIL_TOKEN).
 // The token is a secret: paste it on Admin -> Email (saved in data_dir/secrets.json,
 // outside the app folder) or set it as an environment variable. Never in code or Git.
 // ============================================================================

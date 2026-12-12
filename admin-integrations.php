@@ -119,7 +119,7 @@ page_header('Integrations');
   <div class="card">
     <h2>Zoho Mail</h2>
     <p class="muted small">Every email account made through Rowan Copy (customers' and your team's) is a Zoho Mail account in your Zoho organization.
-      Customers manage theirs on the <strong>Email</strong> page; plan limits apply.</p>
+      Customers buy and manage theirs on the <strong>Email</strong> page, billed monthly (see <code>mail_tiers</code> in config.php). Assign each one's Zoho license on <strong>Admin → Customer mailboxes</strong>.</p>
     <?php if (zoho_mail_enabled()): ?>
       <p><span class="badge badge-live">Connected</span> Organization <?= h(app_secret('ZOHO_MAIL_ZOID')) ?> ·
         <?= (int) db()->query('SELECT COUNT(*) FROM mail_domains')->fetchColumn() ?> customer domains ·

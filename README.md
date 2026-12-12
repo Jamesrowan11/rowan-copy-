@@ -40,19 +40,18 @@ Every customer has a link under **Refer a friend** (`rowancopy.com/r/CODE`).
 ## Search engines
 
 - `rowancopy.com/sitemap.xml` lists the public pages; `rowancopy.com/robots.txt` points to it and keeps search engines out of private portal pages.
-- In **Google Search Console**, add `rowancopy.com` as a Domain property, verify it with the TXT record Google gives you (Plesk → rowancopy.com → **DNS Settings** → Add Record → TXT), then submit `sitemap.xml` under **Sitemaps**.
+- In **Google Search Console**, add `rowancopy.com` as a Domain property, verify it with the TXT record Google gives you (DigitalOcean → **Networking → Domains** → rowancopy.com → add a TXT record), then submit `sitemap.xml` under **Sitemaps**.
 
 ## Team: admins and employees
 
-Add staff on **Admin → Team**. Each person gets an email invitation to set their password, and you can create their `@rowancopy.com` email account in Plesk at the same time.
+Add staff on **Admin → Team**. Each person gets an email invitation to set their password, and you can create their `@rowancopy.com` email account in Zoho Mail at the same time (Zoho Mail must be connected on **Admin → Integrations**).
 
 | | Admin | Employee |
 |---|---|---|
 | See customers, sites and quote requests | ✓ | ✓ |
 | Send customers password reset links, confirm emails | ✓ | ✓ (customers only, never staff) |
-| Manage email accounts and DNS for any domain on the server (Hosting) | ✓ | ✓ |
 | Set plans and AI limits, suspend customers, take down sites | ✓ | |
-| Link Plesk domains to customers | ✓ | |
+| Link outside websites to customers, hide the badge, delete accounts | ✓ | |
 | Add, change or remove team members | ✓ | |
 
 Emails in `admin_emails` in `config.php` are owner accounts: always admins, and they can't be removed from the Team page, so you can never lock yourself out. Removing someone from the team logs them out immediately; they keep a normal customer account.
@@ -74,8 +73,8 @@ Emails in `admin_emails` in `config.php` are owner accounts: always admins, and 
 | Download the site as an HTML file, duplicate a site, edit the code by hand | Editor → Settings → Tools |
 | Visitor counts (today / 7 days / 30 days), no cookies | Editor → Visitors |
 | Contact-form inbox with email alerts, mark unread, spreadsheet (CSV) download | `inbox.php` |
-| Email accounts on their hosted domain: create, change password, delete, webmail and phone settings | `domain.php` |
-| DNS records on their hosted domain (A, AAAA, CNAME, MX, TXT) | `domain.php` |
+| Paid email accounts on their own domain (Zoho Mail): add the domain, buy Mail Lite / Mail Premium accounts, change passwords, delete, webmail and phone settings | `email.php` |
+| Portal add-on: a login area on their website for staff and clients | `site-portal.php` |
 | Subscribe to a plan, update card, see invoices, switch or cancel (Stripe) | `billing.php` |
 
 Published sites live at `https://your-domain/s/<site-name>`.
@@ -90,92 +89,18 @@ As the owner, you get `admin.php`. It shows all customers, sites, visits and thi
 
 Starter **Terms of Service** and **Privacy Policy** pages are at `terms.php` and `privacy.php`. They are templates: fill in the bracketed parts and have a lawyer review them before launch.
 
-## Moving to DigitalOcean (Caddy) and Zoho email
+## Hosting (DigitalOcean + Caddy)
 
-The app can now host customer sites as static files on DigitalOcean behind Caddy, instead of on Plesk.
-It's off until you switch it on: `'hosting' => ['provider' => 'plesk']` keeps everything as it is.
-Setup scripts, Caddy configs, the switch-over outline and the DNS records for Zoho email are in
-[infra/README.md](infra/README.md).
+Rowan Copy runs on DigitalOcean: the builder droplet runs this app at rowancopy.com, and customer
+sites with their own domain are published as files and served by Caddy on the web droplets, with
+free HTTPS certificates made automatically. Setup scripts, Caddy configs and the DNS records for
+Zoho email are in [infra/README.md](infra/README.md). (Plesk is no longer used. An old
+`'provider' => 'plesk'` line in config.php is treated the same as `'files'`.)
 
-- Outgoing email goes through ZeptoMail when the `ZEPTOMAIL_TOKEN` environment variable is set, and
-  through the server's own mail system otherwise.
-- The config file can live outside the app folder: set `RC_CONFIG` to its path.
-- Tests: `php tests/hosting_test.php` and `php tests/mailer_test.php` (they use temporary files only).
-
-## Setup on Plesk (Ubuntu)
-
-Replace `rowancopy.com` below with your domain.
-
-1. **Add the domain:** Websites & Domains → Add Domain. Document root: `httpdocs`.
-2. **PHP:** on the domain, open **PHP** (PHP Settings). Choose **PHP 8.3** (8.1 or newer works), handler **"FPM application served by Apache"**, and set `max_execution_time` to `600` and `upload_max_filesize` / `post_max_size` to `10M`. Click OK.
-3. **SSL:** **SSL/TLS Certificates** → install a free Let's Encrypt certificate. Then in **Hosting Settings**, tick **Permanent SEO-safe 301 redirect from HTTP to HTTPS**.
-4. **Get the code.** Either:
-   - **Git extension:** **Git** → Remote repository → `https://github.com/jamesrowan11/rowan-copy-.git` (a private repo needs the SSH URL plus the deploy key Plesk shows you, added in GitHub → Settings → Deploy keys). Pick the branch to deploy and set the deployment path to `/httpdocs`.
-   - **Or SSH** as root (the folder must be empty: delete Plesk's default `index.html` and its other placeholder files first):
-     ```bash
-     cd /var/www/vhosts/rowancopy.com/httpdocs
-     git clone https://github.com/jamesrowan11/rowan-copy-.git .
-     ```
-5. **Install the PHP libraries** (SSH as root):
-   ```bash
-   cd /var/www/vhosts/rowancopy.com/httpdocs
-   /opt/plesk/php/8.3/bin/php /usr/local/bin/composer install --no-dev --optimize-autoloader
-   ```
-   No `composer` yet? Install it first: `curl -sS https://getcomposer.org/installer | /opt/plesk/php/8.3/bin/php -- --install-dir=/usr/local/bin --filename=composer`.
-   You can also use the **PHP Composer** extension in the Plesk panel instead.
-6. **Config:**
-   ```bash
-   cp config.sample.php config.php
-   nano config.php
-   ```
-   Set `base_url` (`https://rowancopy.com`), `anthropic_api_key`, `admin_emails`, `support_email`, `server_ip` (your server's public IP), and
-   `'data_dir' => '/var/www/vhosts/rowancopy.com/private/rowancopy'` (Plesk's `private` folder is outside the public web root).
-
-   **Email:** in Plesk → **Mail**, create a mailbox such as `noreply@rowancopy.com`, then set `'mail_from' => 'noreply@rowancopy.com'`. Password resets, email confirmations and new-message alerts all use it. Until it's set, email is off and customers can publish without confirming their email. To keep emails out of spam, turn on DKIM for the domain (Mail → Mail Settings) and make sure the domain's DNS has SPF and DMARC records. Plesk adds these automatically when it manages your DNS.
-7. **File ownership.** If you used SSH as root, give the files to the domain's system user so PHP can write uploads and the database. The user is shown under **Hosting Settings → System user**:
-   ```bash
-   chown -R THE_SYSTEM_USER:psacln /var/www/vhosts/rowancopy.com/httpdocs
-   mkdir -p /var/www/vhosts/rowancopy.com/private/rowancopy
-   chown -R THE_SYSTEM_USER:psacln /var/www/vhosts/rowancopy.com/private/rowancopy
-   chmod 700 /var/www/vhosts/rowancopy.com/private/rowancopy
-   ```
-8. **nginx directives.** Plesk puts nginx in front of Apache, and nginx serves static files itself, skipping `.htaccess`. Under **Apache & nginx Settings → Additional nginx directives**, paste:
-   ```nginx
-   location ~ ^/(vendor|lib|lovable-site)/ { deny all; }
-   location ~ \.sh$ { deny all; }
-   location ~ ^/(config\.php|config\.sample\.php|composer\.(json|lock)|README\.md)$ { deny all; }
-   location ~ /\.(?!well-known) { deny all; }
-   proxy_read_timeout 600s;
-   ```
-   If Plesk rejects the last line as a duplicate, delete just that line and save again.
-   Leave **Proxy mode** on so `.htaccess` (pretty `/s/site-name` links, upload protection) keeps working.
-9. Open `https://rowancopy.com`, create your account (use the email you put in `admin_emails`), and build a test site.
-
-**Connecting a customer's own domain.** When a customer adds a domain in their site settings, it shows up on `admin.php` under "Custom domains to connect". Once the customer has pointed the domain's DNS at your server:
-1. In Plesk, open the Rowan Copy domain → **Domain Aliases** → **Add Domain Alias**, enter the customer's domain (e.g. `joesplumbing.com`, with "www" included), and untick mail service.
-2. Open **SSL/TLS Certificates** for the Rowan Copy domain and reissue the Let's Encrypt certificate with the alias included.
-Visitors to that domain then see the customer's published site.
-
-Updating later: `git pull` (or **Pull Updates** in the Git extension), then rerun the `composer install` command.
-
-Back up `/var/www/vhosts/rowancopy.com/private/rowancopy` (the database) and `httpdocs/uploads` (customer images). Plesk's Backup Manager covers both.
-
-## Connecting Plesk (customer email and DNS)
-
-The portal manages Plesk through Plesk's own management API, using a key that only works from the server itself.
-
-1. On the server (SSH as root), create the key:
-   ```bash
-   plesk bin secret_key -c -ip-address 127.0.0.1 -description "Rowan Copy portal"
-   ```
-   It prints a long key. Put it in `config.php` under `'plesk' => ['key' => '...']`. Treat it like a password: it can change anything in Plesk.
-2. Open **Admin → Hosting customers (Plesk)**. It should say "Connected to Plesk" and list every domain on the server.
-3. For each existing customer's domain, enter their email (and name) and click **Link**:
-   - If they have no portal account yet, one is created and they're emailed an invitation to set a password (the link works for 7 days). If email is off, the page shows the invite link for you to send.
-   - If they already have an account, the domain simply appears on their dashboard.
-4. The customer can now manage that domain's email accounts and DNS. They can only see domains you've linked to them. NS and SOA records can't be changed from the portal, so a customer can't take their domain offline.
-
-Unlinking a domain only removes it from the portal. Nothing changes in Plesk.
+- Outgoing email (password resets, alerts) goes through ZeptoMail when the `ZEPTOMAIL_TOKEN` secret
+  is set (Admin → Email), and through the server's own mail system otherwise.
+- The config file lives outside the app folder at `/etc/rowancopy/config.php` (`RC_CONFIG`).
+- Tests: `php tests/<name>_test.php` (they use temporary files only).
 
 ## Stripe (plans and payments)
 
@@ -200,12 +125,12 @@ How it works:
 
 ## Domains: Connect button and selling domains (Name.com)
 
-**Connect a domain the customer already owns.** In the site editor's **Settings**, the customer enters their domain and clicks **Connect**. The portal checks that the domain's DNS points at `server_ip`, then adds it to Plesk as an alias of rowancopy.com, so their published site shows up there. If the DNS isn't right yet, they're told exactly which A record to add. Staff can see and connect or disconnect these on **Admin → Domains**.
+**Connect a domain the customer already owns.** In the site editor's **Settings**, the customer enters their domain and clicks **Connect**. The portal checks that the domain's DNS points at the load balancer (`hosting` → `lb_ip`, or `server_ip`), then publishes their site on it. The HTTPS certificate is made automatically on the first visit. If the DNS isn't right yet, they're told exactly which A record to add. Staff can see and connect or disconnect these on **Admin → Domains**.
 
 **Sell domains in the portal.** Customers search on **Domains**, pay yearly through Stripe (Name.com's price + your markup), and the portal then:
 1. registers the domain at Name.com in the customer's name,
-2. points it at your server (website, www, mail, webmail, MX and SPF records),
-3. adds it to Plesk as a domain under the rowancopy.com subscription, so it can have email accounts, and links it to the customer,
+2. points it at your servers (A records for the domain and www),
+3. publishes the customer's site on it and links it to the customer. Email on the domain is a separate purchase on the **Email** page (see "Reselling Zoho Mail" below), and its DNS records are added automatically,
 4. renews it at Name.com each year when the Stripe renewal invoice is paid. If the customer turns off auto-renew, it simply expires at the end of the year.
 
 Setup:
@@ -213,12 +138,57 @@ Setup:
 2. In `config.php`, fill in `'namecom'` (see `config.sample.php`): `username`, `token`, and `api_base`. Start with the sandbox (`https://api.dev.name.com/core/v1`) and the sandbox token.
 3. Open **Admin → Domains → Test connection**. It shows a test .com price and what customers would pay.
 4. Buy a test domain in the sandbox with Stripe test mode. When it works, switch to `https://api.name.com/core/v1` with the production token, and **add funds to your Name.com account**, because registrations are paid from that balance.
-5. Make sure `server_ip` and `mail_domain` are set, and that the Stripe webhook includes `invoice.paid` (it's in the list above).
-6. In Plesk, open **Tools & Settings → SSL It! (or Let's Encrypt) → Keep websites secured** so new domains and aliases get free certificates automatically.
+5. Make sure `hosting` → `lb_ip` (or `server_ip`) and `mail_domain` are set, and that the Stripe webhook includes `invoice.paid` (it's in the list above).
 
 Domain sales skip Stripe Managed Payments unless you set a `tax_code` under `'namecom'`. Ask your accountant whether domains need sales tax in Maryland.
 
 If a registration fails after payment, the customer sees a message, you get an email, and an admin can click **Retry registration** on **Admin → Domains** (or refund the payment in Stripe).
+
+## Reselling Zoho Mail (customer email accounts)
+
+You buy Zoho Mail accounts wholesale and sell them to customers, billed monthly through Stripe.
+Every account lives in **your** Zoho Mail organization (the one rowancopy.com's email uses); each
+customer's domain is added to it as an extra domain. Customers never see Zoho's billing.
+
+**What customers pay** is set in `config.php` under `'mail_tiers'` (defaults: **Mail Lite $3/month**,
+10 GB; **Mail Premium $7/month**, 50 GB). Plans include no email accounts; every account is paid,
+on top of the plan. The pricing page and Billing page show the price automatically. Change the
+`cents` there to change the price for accounts bought afterwards.
+
+**One-time setup**
+1. In Zoho Mail, use (or buy) a paid organization with **Mail Lite** and **Mail Premium** licenses.
+   Zoho bills you per user; buy a few spare licenses of each so new accounts can be assigned right away.
+2. On **Admin → Integrations**, connect Zoho (signed in as a Zoho Mail **admin**) with the scope list
+   shown there, which includes Zoho Mail. The Zoho Mail card should say **Connected** with your
+   organization ID.
+3. Make sure Stripe is set up (above), since email accounts are billed through it.
+
+**What happens when a customer buys email**
+1. On **Email**, the customer adds their domain. Rowan Copy adds it to your Zoho organization.
+   - Bought through Rowan Copy: the MX, SPF, verification and DKIM records are added automatically.
+   - Domain elsewhere: they're shown the exact records to add at their domain company.
+2. When the domain shows **Verified**, they create accounts, choosing Lite or Premium. The first one
+   asks for a card; each account then appears on one monthly Stripe subscription (quantity per kind).
+3. Rowan Copy creates the mailbox in Zoho right away.
+4. **Your job:** open **Admin → Customer mailboxes**. Every account whose Zoho plan doesn't match what the
+   customer pays is listed. In Zoho Mail **Admin Console → Users**, open that user and assign the
+   matching license (Mail Lite or Mail Premium), then click **Done**. Do the same when a
+   customer switches an account between Lite and Premium.
+5. When a customer deletes an account, it's removed from Zoho and from their bill. Lower your Zoho
+   license count at renewal if you have too many spare.
+
+**Keep a margin.** Check Zoho's current per-user prices (monthly vs. yearly billing differ) and keep
+yours above them, plus Stripe's fee (about 2.9% + 30¢ per charge, spread across all of a customer's
+accounts on one invoice).
+
+**Older free accounts.** Accounts made before email was billed are listed on **Admin → Email
+accounts** too. Pick a start date (at least 7 days out) to begin billing them; customers are emailed
+first, and nothing is charged before that date.
+
+**Alternative: Zoho's partner program.** Zoho also has an official reseller program (Zoho Partners),
+where each customer gets their own Zoho organization and you get a partner discount. Rowan Copy
+doesn't use it: one organization is simpler and lets the portal create accounts instantly. Consider
+it if you grow large enough that the discount matters, or a customer wants their own Zoho admin.
 
 ## Setup on cPanel
 

@@ -140,7 +140,7 @@ function registrar_point_to_server(string $domain): void
         ['host' => 'www', 'type' => 'A', 'answer' => $ip, 'ttl' => 300],
     ];
     if (hosting()->offersEmail()) {
-        // Email on the same (Plesk) server.
+        // Email on the same server (no hosting provider offers this today; email is Zoho Mail).
         array_push($records,
             ['host' => 'mail', 'type' => 'A', 'answer' => $ip, 'ttl' => 300],
             ['host' => 'webmail', 'type' => 'A', 'answer' => $ip, 'ttl' => 300],

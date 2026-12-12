@@ -3,8 +3,7 @@
 # Rowan Copy: set up the builder droplet (the rowancopy.com app).
 # Installs PHP-FPM + Caddy, mounts the shared NFS storage at /srv, clones the
 # app, and installs the Caddyfile. Your config.php goes in /etc/rowancopy/
-# (outside the app folder). Safe to run again. Does NOT copy any data from
-# Plesk; see infra/README.md for the move.
+# (outside the app folder). Safe to run again. See infra/README.md.
 #
 #   sudo NFS_SOURCE='10.124.0.9:/1234567/rowan-sites' \
 #        PRIVATE_IP='10.124.0.5' \
@@ -53,7 +52,7 @@ chmod 700 /var/lib/rowancopy
 
 if [ ! -f /etc/rowancopy/config.php ]; then
   cp config.sample.php /etc/rowancopy/config.php
-  echo "Created /etc/rowancopy/config.php from the sample. Fill it in (or copy your Plesk config.php over it)."
+  echo "Created /etc/rowancopy/config.php from the sample. Fill it in."
 fi
 chown root:www-data /etc/rowancopy/config.php
 chmod 640 /etc/rowancopy/config.php

@@ -1,8 +1,7 @@
 # Rowan Copy on DigitalOcean (Caddy) — setup guide
 
-These scripts set up the new hosting. **You run them yourself.** Nothing here changes DNS,
-moves customer data or touches the Plesk server. Until you change
-`'hosting' => ['provider' => ...]` from `plesk` to `files`, the app works exactly as before.
+These scripts set up the hosting. **You run them yourself.** Nothing here changes DNS or
+moves customer data. Rowan Copy runs entirely on DigitalOcean; Plesk is no longer used.
 
 ## How it fits together
 
@@ -73,12 +72,11 @@ and add a [deploy key](https://docs.github.com/en/authentication/connecting-to-g
 Then:
 
 1. Edit `/etc/rowancopy/config.php` (outside the app folder, readable only by root and PHP). Copy the
-   values from your Plesk `config.php`, and change these:
+   values from `config.sample.php`, and set these:
    ```php
    'data_dir' => '/var/lib/rowancopy',
    'hosting'  => ['provider' => 'files', 'lb_ip' => '<load balancer IP>'],
    ```
-   Keep `'provider' => 'plesk'` until you're ready to move customer domains (step 5).
 2. Put secrets in `/etc/rowancopy/secrets.env`, one per line, then run
    `sudo bash infra/builder/load-secrets.sh`:
    ```
@@ -118,22 +116,10 @@ It checks the health endpoint, the http→https and www redirects, the sandbox h
 until every check passes.** The original Caddy config from the migration brief failed this test: `Host: ..`
 returned files from `/srv/caddy/storage`, where the certificate private keys are.
 
-## 5. Switching customer domains (needs your go-ahead; not done yet)
+## 5. Republishing every site
 
-Planned for after the new path works. In outline:
-
-1. Copy the SQLite database and `uploads/` from Plesk to the builder.
-2. Set `'provider' => 'files'` and run
-   `sudo -u www-data RC_CONFIG=/etc/rowancopy/config.php php cli/publish-all.php`.
-3. Customers change their A records to the load balancer IP. Their domains stay on Plesk until they do.
-4. Move `rowancopy.com`'s A record to the builder's public IP.
-
-Not covered by the new hosting yet, pending your decisions:
-- **Customer mailboxes** (today in Plesk, on the Domains/Dashboard pages). The provider reports no email
-  on `files`, so new domains get web records only.
-- **The customer DNS editor** (it edits Plesk's DNS).
-- **Staff mailboxes** made on Admin → Team (made in Zoho Mail instead).
-- **Existing non-builder sites on Plesk** (e.g. WordPress) can't run on static Caddy.
+After restoring a backup or moving storage, write every published site's files again:
+`sudo -u www-data RC_CONFIG=/etc/rowancopy/config.php php cli/publish-all.php`.
 
 ## 6. Email DNS records for rowancopy.com
 
@@ -152,8 +138,6 @@ Not covered by the new hosting yet, pending your decisions:
   Zoho Mail may show `include:zoho.com` or a regional include (`zoho.eu`); use whatever it shows, in
   the same single SPF record.
 - **Use the MX hosts your Zoho Mail console shows.** They're regional too (e.g. `mx.zoho.eu`).
-- **While Plesk is still sending mail** (before you set `ZEPTOMAIL_TOKEN`), add `ip4:<Plesk server IP>`
-  to the SPF record, or those emails may go to spam.
 - **Moving the MX records** moves where `@rowancopy.com` mail is delivered. Create the mailboxes in
   Zoho first.
 - After a week of clean DMARC reports, tighten DMARC to `p=quarantine`.

@@ -113,7 +113,7 @@ switch ($_POST['action'] ?? '') {
         }
         try {
             $r = connect_custom_domain($site);
-        } catch (PleskError|HostingError $e) {
+        } catch (HostingError $e) {
             error_log('Rowan Copy connect domain: ' . $e->getMessage());
             json_out(['error' => 'Your DNS is set up correctly, but we couldn\'t finish connecting it. Our team has been notified.'], 500);
         }

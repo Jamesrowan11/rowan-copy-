@@ -3,10 +3,10 @@
 // ROWAN COPY: DOMAIN ORDERS AND CONNECTIONS
 //  - Customers buy domains (Name.com, billed yearly through Stripe).
 //  - After payment the domain is registered, pointed at this server, created
-//    in Plesk (website + email) and connected to the customer's site.
+//    on the hosting servers and connected to the customer's site.
 //  - Each renewal payment renews the domain at Name.com for another year.
 //  - Customers who already own a domain can connect it with one click once
-//    their DNS points here (a Plesk domain alias).
+//    their DNS points here.
 // ============================================================================
 
 declare(strict_types=1);
@@ -80,7 +80,7 @@ function start_domain_checkout(array $user, string $domain, ?int $siteId, array 
 }
 
 /**
- * The customer paid: register, point DNS, create in Plesk, connect to their site.
+ * The customer paid: register, point DNS, add to hosting, connect to their site.
  * Safe to call more than once (from the webhook and from the success page).
  */
 function fulfill_domain_order(int $orderId, ?string $subscriptionId = null): void
@@ -114,7 +114,7 @@ function fulfill_domain_order(int $orderId, ?string $subscriptionId = null): voi
     finish_domain_setup($orderId);
 }
 
-/** DNS, Plesk and site connection for a registered domain. Re-runnable. */
+/** DNS, hosting and site connection for a registered domain. Re-runnable. */
 function finish_domain_setup(int $orderId): void
 {
     $order = domain_order($orderId);
@@ -127,7 +127,6 @@ function finish_domain_setup(int $orderId): void
     $domain = $order['domain'];
     try {
         registrar_point_to_server($domain);
-        // On Plesk this also lets the customer manage the domain's email accounts in their portal.
         hosting()->addDomain($domain, (int) $user['id'], true);
         // Show their website on it.
         if ($order['site_id']) {
@@ -292,7 +291,7 @@ function sync_domain_subscription(\Stripe\Subscription $sub): void
 // ---------------------------------------------------------------------------
 
 /**
- * Check DNS and create the Plesk alias for a site's custom domain.
+ * Check DNS and add a site's custom domain to hosting.
  * @return array{ok:bool, message:string}
  */
 function connect_custom_domain(array $site): array

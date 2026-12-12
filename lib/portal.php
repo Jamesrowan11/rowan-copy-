@@ -69,9 +69,6 @@ function portal_nav(array $user): array
     }
     $items[] = ['account.php', 'Settings', 'settings', 0];
     if (is_staff($user)) {
-        if (plesk_enabled()) {
-            $items[] = ['admin-hosting.php', 'Hosting', 'server', 0];
-        }
         $items[] = ['admin.php', is_admin($user) ? 'Admin' : 'Staff', 'shield', 0];
     }
     return $items;

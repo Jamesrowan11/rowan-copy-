@@ -65,7 +65,8 @@ function plan_features(string $key, array $plan): array
     // Email accounts are paid separately now (lib/mailbilling.php), so plans no
     // longer list a number of them.
     $mailLine = 'Email accounts from ' . str_replace('/month', '', mail_tier_price('lite')) . '/month each';
-    $features = array_values(array_filter($features, fn ($f) => !preg_match('/\bemail accounts?\b/i', $f)));
+    // DNS editing in the portal went away with Plesk, so older configs' "DNS management" line is hidden too.
+    $features = array_values(array_filter($features, fn ($f) => !preg_match('/\bemail accounts?\b|\bDNS management\b/i', $f)));
     if ($key !== 'free') {
         $after = array_keys(preg_grep('/badge|domain/i', $features));
         array_splice($features, $after ? end($after) + 1 : count($features), 0, [$mailLine]);
@@ -239,13 +240,7 @@ function count_user_mailboxes(int $userId): int
 {
     $stmt = db()->prepare('SELECT COUNT(*) FROM mail_accounts WHERE user_id = ?');
     $stmt->execute([$userId]);
-    $n = (int) $stmt->fetchColumn();
-    if (plesk_enabled()) { // older mailboxes still on Plesk
-        foreach (user_hosting_domains($userId) as $d) {
-            $n += count(plesk_list_mailboxes((int) $d['plesk_site_id']));
-        }
-    }
-    return $n;
+    return (int) $stmt->fetchColumn();
 }
 
 /**
