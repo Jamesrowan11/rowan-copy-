@@ -267,6 +267,8 @@ function migrate(PDO $pdo): void
     // Outside websites: custom-built sites hosted elsewhere (e.g. rowanheatingandair.com),
     // listed in the customer's account with visitor stats but not edited here.
     add_column($pdo, 'sites', 'external_url', 'TEXT');
+    // Staff can hide the 'Made with Rowan Copy' badge on one site, whatever the plan.
+    add_column($pdo, 'sites', 'hide_badge', 'INTEGER NOT NULL DEFAULT 0');
     // Portal add-on (lib/clientportal.php): one subscription per website, and the
     // staff and clients who can sign in to that website's portal.
     add_column($pdo, 'sites', 'portal_subscription_id', 'TEXT');
@@ -753,7 +755,7 @@ function build_site_page(array $site, bool $static): string
 {
     $html = render_site_html((string) $site['html'], $site);
     $extra = '';
-    if (cfg('show_badge', true) && empty(user_plan(['plan' => $site['owner_plan'] ?? 'free'])['remove_badge'])) {
+    if (cfg('show_badge', true) && empty($site['hide_badge']) && empty(user_plan(['plan' => $site['owner_plan'] ?? 'free'])['remove_badge'])) {
         $extra .= '<a href="' . h(base_url()) . '" target="_blank" rel="noopener" style="position:fixed;right:12px;bottom:12px;z-index:2147483647;'
             . 'background:#14233f;color:#fff;font:600 12px/1 system-ui,sans-serif;padding:8px 12px;border-radius:999px;text-decoration:none;'
             . 'box-shadow:0 2px 8px rgba(0,0,0,.2)">Made with Rowan Copy</a>';
