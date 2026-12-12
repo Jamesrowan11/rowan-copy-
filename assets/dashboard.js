@@ -46,6 +46,12 @@
       });
     });
     form.addEventListener('submit', function (e) {
+      if (e.submitter && e.submitter.value === 'blank') {
+        if (!valid(1)) { e.preventDefault(); return; }
+        form.querySelectorAll('.step, .builder-foot, .steps').forEach(function (el) { el.hidden = true; });
+        form.querySelector('.building').hidden = false;
+        return;
+      }
       if (!valid(1) || !valid(2)) { e.preventDefault(); show(form.elements.name.value ? 2 : 1); return; }
       // The chosen style is added to the description the AI reads.
       var style = form.querySelector('input[name=style]:checked');

@@ -168,19 +168,20 @@
       return;
     }
     e.preventDefault(); e.stopPropagation();
-    if (t.tagName === 'IMG') { finishText(); openImage(t); return; }
+    if (t.tagName === 'IMG') { finishText(); lastPicked = t; openImage(t); return; }
     var target = textTarget(t);
     if (target) { startText(target); return; }
     if (link) { finishText(); return; }
     var s = sectionOf(t);
     finishText();
-    if (s) selectSection(s);
+    if (s) { selectSection(s); lastPicked = s; }
   }
 
   function startText(el) {
     if (active === el) return;
     finishText();
     active = el;
+    lastPicked = el;
     beforeEdit = el.innerHTML;
     snapshot();
     el.removeAttribute('data-rc-hover');
@@ -388,8 +389,9 @@
   secBar.addEventListener('click', function (e) {
     var b = e.target.closest('[data-sec]');
     if (!b || !section) return;
-    finishText();
     var what = b.dataset.sec;
+    if (what === 'add' || what === 'style') return; // visual-tools.js
+    finishText();
     if (what === 'ai') {
       var label = (section.querySelector('h1,h2,h3') || {}).textContent;
       if (window.RCEditor) window.RCEditor.askAI(label ? 'In the "' + label.trim().slice(0, 60) + '" section, ' : 'In this section, ');
@@ -440,8 +442,9 @@
       if (o === '__rc_none__') n.removeAttribute('style'); else n.setAttribute('style', o);
       n.removeAttribute('data-rc-orig');
     });
-    Array.prototype.forEach.call(root.querySelectorAll('[data-rc-hover],[data-rc-section],[contenteditable]'), function (n) {
+    Array.prototype.forEach.call(root.querySelectorAll('[data-rc-hover],[data-rc-section],[contenteditable],[data-rc-pv]'), function (n) {
       n.removeAttribute('data-rc-hover'); n.removeAttribute('data-rc-section'); n.removeAttribute('contenteditable');
+      if (n.hasAttribute('data-rc-pv')) { n.removeAttribute('data-rc-pv'); ['animation-name', 'animation-delay', 'animation-iteration-count'].forEach(function (p) { n.style.removeProperty(p); }); if (!n.getAttribute('style')) n.removeAttribute('style'); }
     });
     return rawDoctype + '\n' + root.outerHTML;
   }
@@ -459,7 +462,23 @@
     }).catch(function () { b.disabled = false; b.textContent = 'Save changes'; toast('No connection. Your changes are still here; try again.', 'err'); });
   });
 
-  startBtn.addEventListener('click', open);
+  // For the extra tools in visual-tools.js (Add, Style, Theme).
+  var lastPicked = null; // the thing Style applies to: text being edited, a photo, or a section
+  window.RCVisual = {
+    doc: function () { return doc; },
+    win: function () { return vf.contentWindow; },
+    snapshot: snapshot,
+    changed: function () { setDirty(true); place(); },
+    section: function () { return section; },
+    select: function (n) { selectSection(n); },
+    target: function () { return active || (lastPicked && lastPicked.isConnected ? lastPicked : null) || section; },
+    pick: function (n) { lastPicked = n; },
+    finishText: finishText,
+    images: function () { return RC.images; },
+    imageEl: function () { return imgEl; },
+  };
+    startBtn.addEventListener('click', open);
+  if (/[?&]visual=1/.test(location.search)) setTimeout(open, 300);
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   if (hint) hint.querySelector('button').addEventListener('click', function () { hint.hidden = true; });
 })();

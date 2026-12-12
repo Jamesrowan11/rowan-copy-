@@ -48,6 +48,7 @@ $state = [
     'publicUrl' => public_url($site),
     'autoBuild' => !$site['current_version_id'] && isset($_GET['build']),
     'urls' => [
+        'widgetsCss' => base_url('assets/widgets.css'),
         'generate' => base_url('api/generate.php'),
         'site' => base_url('api/site.php'),
         'dashboard' => base_url('dashboard.php'),
@@ -248,6 +249,8 @@ $targetIp = hosting()->targetIp();
       <div class="vis-bar" id="visual-bar" hidden>
         <span class="vis-bar-text"><strong>Editing your page.</strong> <span class="vis-bar-help">Click any text to change it, click a photo to swap it, and use the section buttons to move, copy or delete.</span></span>
         <span class="vis-bar-actions">
+          <button type="button" class="btn btn-sm" id="vis-add"><?= icon('plus') ?> Add</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="vis-theme">Theme</button>
           <button type="button" class="btn btn-ghost btn-sm" id="vis-undo" disabled><?= icon('restore') ?> Undo</button>
           <button type="button" class="btn btn-ghost btn-sm" id="vis-cancel">Cancel</button>
           <button type="button" class="btn btn-accent btn-sm" id="vis-save" disabled>Save changes</button>
@@ -266,6 +269,8 @@ $targetIp = hosting()->targetIp();
             <button type="button" data-sec="down" title="Move section down" aria-label="Move section down">↓</button>
             <button type="button" data-sec="less" title="Less space above and below" aria-label="Less space">Space −</button>
             <button type="button" data-sec="more" title="More space above and below" aria-label="More space">Space +</button>
+            <button type="button" data-sec="add" title="Add a new section below this one"><?= icon('plus') ?> Add</button>
+            <button type="button" data-sec="style" title="Colors, background, spacing and animation">Style</button>
             <button type="button" data-sec="copy" title="Copy section">Copy</button>
             <button type="button" data-sec="delete" title="Delete section" class="vis-danger">Delete</button>
             <button type="button" data-sec="ai" title="Ask the AI to change this section"><?= icon('sparkles') ?> Ask AI</button>
@@ -277,6 +282,7 @@ $targetIp = hosting()->targetIp();
             <button type="button" data-txt="smaller" title="Smaller text" aria-label="Smaller text">A−</button>
             <button type="button" data-txt="bigger" title="Bigger text" aria-label="Bigger text">A+</button>
             <button type="button" data-txt="link">Add link</button>
+            <button type="button" data-txt="style" title="Color, size, alignment and animation">Style</button>
             <button type="button" data-txt="done" class="vis-ok"><?= icon('check') ?> Done</button>
           </div>
           <div id="empty-state" class="empty-state" hidden>
@@ -301,6 +307,7 @@ $targetIp = hosting()->targetIp();
     <label>Describe the photo (for people using screen readers, and for Google) <input id="vis-img-alt" maxlength="200" placeholder="e.g. Fresh bread on our counter"></label>
     <div class="dlg-foot">
       <button type="button" class="btn btn-ghost btn-danger-text" id="vis-img-remove">Remove photo</button>
+      <button type="button" class="btn btn-ghost" id="vis-img-style">Style &amp; animation</button>
       <span style="flex:1"></span>
       <button type="button" class="btn btn-ghost" data-close-dlg>Cancel</button>
       <button class="btn btn-accent">Use this photo</button>
@@ -320,7 +327,59 @@ $targetIp = hosting()->targetIp();
     </div>
   </form>
 </dialog>
+<dialog class="dlg dlg-wide vis-panel" id="vis-add-dlg" aria-labelledby="vis-add-title">
+  <form method="dialog" id="vis-add-form">
+    <div class="vis-panel-head"><h2 id="vis-add-title">Add to your page</h2><button type="button" class="btn btn-ghost btn-sm" data-close-dlg>Close</button></div>
+    <p class="muted small" id="vis-add-where">It goes below the section you picked.</p>
+    <div class="vis-add-grid" id="vis-add-grid"></div>
+    <div class="vis-ask" id="vis-ask" hidden>
+      <label><span id="vis-ask-label"></span><input id="vis-ask-input" autocomplete="off"></label>
+      <div class="dlg-foot"><button type="button" class="btn btn-ghost" id="vis-ask-back">Back</button><button class="btn btn-accent" id="vis-ask-go">Add it</button></div>
+    </div>
+  </form>
+</dialog>
+<dialog class="dlg dlg-wide vis-panel" id="vis-style-dlg" aria-labelledby="vis-style-title">
+  <form method="dialog" id="vis-style-form">
+    <div class="vis-panel-head"><h2 id="vis-style-title">Style</h2><span class="tag" id="vis-style-what"></span></div>
+    <div class="vis-style-grid">
+      <label>Text color <span class="vis-color"><input type="color" id="st-color"><label class="check small"><input type="checkbox" id="st-color-keep" checked> Keep</label></span></label>
+      <label>Background <span class="vis-color"><input type="color" id="st-bg"><label class="check small"><input type="checkbox" id="st-bg-keep" checked> Keep</label></span></label>
+      <label>Text size <output id="st-size-out"></output><input type="range" id="st-size" min="10" max="96" step="1"></label>
+      <label>Inside space <output id="st-pad-out"></output><input type="range" id="st-pad" min="0" max="200" step="4"></label>
+      <label>Rounded corners <output id="st-radius-out"></output><input type="range" id="st-radius" min="0" max="60" step="2"></label>
+      <div><span class="vis-lbl">Alignment</span><div class="seg vis-seg" id="st-align"><button type="button" data-v="">Keep</button><button type="button" data-v="left">Left</button><button type="button" data-v="center">Center</button><button type="button" data-v="right">Right</button></div></div>
+      <label class="vis-span2" id="st-bgimg-row">Background photo <select id="st-bgimg"><option value="">None</option></select></label>
+      <label>Animation <select id="st-anim">
+        <option value="">None</option><option value="fade-in">Fade in</option><option value="fade-up">Fade in, moving up</option><option value="fade-down">Fade in, moving down</option>
+        <option value="slide-left">Slide in from the left</option><option value="slide-right">Slide in from the right</option><option value="zoom-in">Zoom in</option>
+        <option value="flip-up">Flip up</option><option value="bounce-in">Bounce in</option><option value="pulse">Gentle pulse (keeps going)</option><option value="float">Float (keeps going)</option>
+      </select></label>
+      <label>Start after <select id="st-delay"><option value="0">Right away</option><option value="150">0.15 s</option><option value="300">0.3 s</option><option value="600">0.6 s</option><option value="1000">1 s</option></select></label>
+      <div class="vis-span2"><button type="button" class="btn btn-ghost btn-sm" id="st-preview">▶ Preview animation</button> <span class="muted small">Animations play when visitors scroll to this part of the page.</span></div>
+      <div class="vis-span2 vis-checks"><label class="check small"><input type="checkbox" id="st-hide-phone"> Hide on phones</label><label class="check small"><input type="checkbox" id="st-hide-computer"> Hide on computers</label></div>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn btn-ghost" id="st-reset">Remove all styling</button><span style="flex:1"></span><button type="button" class="btn btn-ghost" data-close-dlg>Cancel</button><button class="btn btn-accent">Apply</button></div>
+  </form>
+</dialog>
+<dialog class="dlg dlg-wide vis-panel" id="vis-theme-dlg" aria-labelledby="vis-theme-title">
+  <form method="dialog" id="vis-theme-form">
+    <div class="vis-panel-head"><h2 id="vis-theme-title">Theme: the whole site</h2></div>
+    <p class="muted small">Fonts and colors for every page section at once. You can still style single things with Style.</p>
+    <div class="vis-style-grid">
+      <label>Heading font <select id="th-head"></select></label>
+      <label>Text font <select id="th-body"></select></label>
+      <label>Button color <span class="vis-color"><input type="color" id="th-accent" value="#e08a3c"></span></label>
+      <label>Button text <span class="vis-color"><input type="color" id="th-accent-ink" value="#ffffff"></span></label>
+      <label>Link color <span class="vis-color"><input type="color" id="th-link" value="#1d4ed8"><label class="check small"><input type="checkbox" id="th-link-keep" checked> Keep</label></span></label>
+      <label>Page background <span class="vis-color"><input type="color" id="th-bg" value="#ffffff"><label class="check small"><input type="checkbox" id="th-bg-keep" checked> Keep</label></span></label>
+      <label>Text color <span class="vis-color"><input type="color" id="th-text" value="#14233f"><label class="check small"><input type="checkbox" id="th-text-keep" checked> Keep</label></span></label>
+      <label class="check small vis-span2"><input type="checkbox" id="th-all-buttons"> Also use the button color on the page's other buttons</label>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn btn-ghost" id="th-reset">Remove theme</button><span style="flex:1"></span><button type="button" class="btn btn-ghost" data-close-dlg>Cancel</button><button class="btn btn-accent">Apply to whole site</button></div>
+  </form>
+</dialog>
 <script>window.RC = <?= json_encode($state, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <script src="<?= h(base_url('assets/editor.js')) ?>"></script>
 <script src="<?= h(base_url('assets/visual-editor.js')) ?>"></script>
+<script src="<?= h(base_url('assets/visual-tools.js')) ?>"></script>
 <?php page_footer();

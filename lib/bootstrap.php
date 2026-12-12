@@ -31,6 +31,7 @@ require_once __DIR__ . '/clientportal.php';
 require_once __DIR__ . '/docs.php';
 require_once __DIR__ . '/accounts.php';
 require_once __DIR__ . '/antispam.php';
+require_once __DIR__ . '/sitekit.php';
 require_once RC_ROOT . '/vendor/autoload.php';
 
 function cfg(string $key, mixed $default = null): mixed
@@ -636,7 +637,8 @@ function public_url(array $site): string
 function page_code_parts(string $html): array
 {
     preg_match_all('~<script\b[^>]*>.*?</script\s*>|\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)|javascript\s*:|<(iframe|object|embed|base)\b[^>]*>|<meta\b[^>]*http-equiv[^>]*>~is', $html, $m);
-    return array_map(fn ($x) => strtolower(preg_replace('/\s+/', ' ', $x)), $m[0]);
+    $parts = array_filter($m[0], fn ($x) => !(stripos($x, '<iframe') === 0 && sitekit_allowed_embed($x)));
+    return array_values(array_map(fn ($x) => strtolower(preg_replace('/\s+/', ' ', $x)), $parts));
 }
 
 function visual_edit_allowed(string $before, string $after): bool
@@ -647,7 +649,13 @@ function visual_edit_allowed(string $before, string $after): bool
 
 function render_site_html(string $html, array $site): string
 {
-    return str_replace('{{FORM_ACTION}}', h(base_url('form.php?s=' . rawurlencode($site['slug']))), $html);
+    $html = str_replace('{{FORM_ACTION}}', h(base_url('form.php?s=' . rawurlencode($site['slug']))), $html);
+    // Pages that use on-page animations get the animation engine (not stored in the page).
+    if (str_contains($html, 'data-rc-anim') && !str_contains($html, 'id="rc-anim-js"')) {
+        $pos = stripos($html, '</head>');
+        $html = $pos === false ? sitekit_anim_runtime() . $html : substr_replace($html, sitekit_anim_runtime(), $pos, 0);
+    }
+    return $html;
 }
 
 /** Lowercase a hostname typed by a customer and strip any http:// or path. Returns '' if invalid. */
