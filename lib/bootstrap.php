@@ -18,7 +18,6 @@ if (!is_file($configFile)) {
 $GLOBALS['RC_CONFIG'] = require $configFile;
 
 require_once __DIR__ . '/billing.php';
-require_once __DIR__ . '/plesk.php';
 require_once __DIR__ . '/referrals.php';
 require_once __DIR__ . '/registrar.php';
 require_once __DIR__ . '/domains.php';

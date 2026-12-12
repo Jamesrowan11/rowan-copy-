@@ -208,7 +208,6 @@ page_header('Admin');
     <h1><?= $isAdmin ? 'Admin' : 'Staff' ?></h1>
     <div class="row-actions">
       <a class="btn btn-ghost btn-sm" href="<?= h(base_url('admin-inquiries.php')) ?>">Quote requests<?= $newInquiries ? ' <span class="badge badge-msg">' . $newInquiries . ' new</span>' : '' ?></a>
-      <a class="btn btn-ghost btn-sm" href="<?= h(base_url('admin-hosting.php')) ?>">Hosting (Plesk)</a>
       <a class="btn btn-ghost btn-sm" href="<?= h(base_url('admin-domains.php')) ?>">Domains</a>
       <?php if ($isAdmin): ?><a class="btn btn-ghost btn-sm" href="<?= h(base_url('admin-team.php')) ?>">Team</a>
       <a class="btn btn-ghost btn-sm" href="<?= h(base_url('admin-email.php')) ?>">Email</a>

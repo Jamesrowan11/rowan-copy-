@@ -141,17 +141,6 @@ page_header('My sites');
     </div>
   <?php endif; ?>
 
-  <?php $hosting = user_hosting_domains((int) $user['id']); if ($hosting): ?>
-    <div class="section-head"><h2>Your domains and email</h2></div>
-    <div class="domain-grid">
-      <?php foreach ($hosting as $d): ?>
-        <a class="card domain-card" href="<?= h(base_url('domain.php?id=' . $d['id'])) ?>">
-          <?= icon('globe') ?><span><strong><?= h($d['domain']) ?></strong><small class="muted">Manage email accounts and DNS records</small></span>
-        </a>
-      <?php endforeach; ?>
-    </div>
-  <?php endif; ?>
-
   <div class="section-head">
     <h2>Your websites</h2>
     <span class="muted small"><?= count($sites) ?> of <?= max_sites($user) ?> on your plan</span>

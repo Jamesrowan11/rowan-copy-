@@ -32,15 +32,13 @@ return [
     // Change names, prices and limits to suit you; 'free' must always exist.
     //   ai_limit       AI designs and edits per month
     //   max_sites      websites
-    //   max_mailboxes  email accounts across all of their domains you host
-    //   dns            can edit DNS records in the portal
     //   edit_code      can edit their website's code by hand (they see a warning first).
     //                  Left out: allowed on every plan except free.
     'plans' => [
         'free' => [
             'name' => 'Free', 'price' => '$0', 'price_yearly' => '$0',
             'stripe_price' => '', 'stripe_price_yearly' => '',
-            'ai_limit' => 5, 'max_sites' => 1, 'max_mailboxes' => 0, 'dns' => false,
+            'ai_limit' => 5, 'max_sites' => 1,
             'custom_domain' => false, 'remove_badge' => false, 'edit_code' => false,
             'features' => ['1 website', '5 AI designs or edits a month', 'Free rowancopy.com web address',
                 'Contact-form inbox and visitor stats', 'Email support'],
@@ -48,29 +46,29 @@ return [
         'starter' => [
             'name' => 'Starter', 'price' => '$15/month', 'price_yearly' => '$150/year',
             'stripe_price' => '', 'stripe_price_yearly' => '',
-            'ai_limit' => 30, 'max_sites' => 1, 'max_mailboxes' => 1, 'dns' => false,
+            'ai_limit' => 30, 'max_sites' => 1,
             'custom_domain' => true, 'remove_badge' => true,
             'edit_code' => true,
             'features' => ['1 website', '30 AI designs or edits a month', 'Use your own domain', 'No Rowan Copy badge',
-                '1 email account on your domain', 'Edit your website\'s code', 'Email support'],
+                'Edit your website\'s code', 'Email support'],
         ],
         'business' => [
             'name' => 'Business', 'price' => '$30/month', 'price_yearly' => '$300/year',
             'stripe_price' => '', 'stripe_price_yearly' => '',
-            'ai_limit' => 75, 'max_sites' => 3, 'max_mailboxes' => 5, 'dns' => true,
+            'ai_limit' => 75, 'max_sites' => 3,
             'custom_domain' => true, 'remove_badge' => true,
             'features' => ['3 websites', '75 AI designs or edits a month', 'Use your own domain', 'No Rowan Copy badge',
-                '5 email accounts on your domain', 'DNS management in your portal', 'Edit your website\'s code',
+                'Edit your website\'s code',
                 'Priority support'],
             'edit_code' => true,
         ],
         'pro' => [
             'name' => 'Pro', 'price' => '$69/month', 'price_yearly' => '$690/year',
             'stripe_price' => '', 'stripe_price_yearly' => '',
-            'ai_limit' => 200, 'max_sites' => 10, 'max_mailboxes' => 20, 'dns' => true,
+            'ai_limit' => 200, 'max_sites' => 10,
             'custom_domain' => true, 'remove_badge' => true,
             'features' => ['10 websites', '200 AI designs or edits a month', 'Use your own domain', 'No Rowan Copy badge',
-                '20 email accounts on your domain', 'DNS management in your portal', 'Edit your website\'s code',
+                'Edit your website\'s code',
                 'Priority support and a monthly check-in'],
             'edit_code' => true,
         ],
@@ -102,6 +100,27 @@ return [
         'tax_code' => '',
     ],
 
+    // --- Email accounts (Zoho Mail, resold) ------------------------------------
+    // Customers buy email accounts on their domain on the Email page, and every
+    // account is billed monthly through Stripe on top of their plan (plans include
+    // none). Each one is a mailbox in YOUR Zoho Mail organization; see the README
+    // section "Reselling Zoho Mail". You can change the names, storage text and
+    // prices here; leave this out to use the defaults shown. Prices are in cents.
+    // A new price only applies to accounts bought after the change.
+    'mail_tiers' => [
+        'lite'    => ['name' => 'Mail Lite',    'storage' => '10 GB', 'cents' => 300], // $3/month (Zoho Mail Lite)
+        'premium' => ['name' => 'Mail Premium', 'storage' => '50 GB', 'cents' => 700], // $7/month (Zoho Mail Premium)
+    ],
+
+    // --- Portal add-on -----------------------------------------------------------
+    // A login area on a customer's website for their staff and clients, billed
+    // monthly per website through Stripe. Leave this out to use these defaults.
+    'portal' => [
+        'cents'       => 1500, // $15/month per website
+        'max_staff'   => 10,
+        'max_clients' => 200,
+    ],
+
     // --- Stripe ----------------------------------------------------------------
     // Dashboard -> Developers -> API keys: the Secret key (sk_live_... or sk_test_...).
     // Webhook secret (whsec_...): Dashboard -> Developers -> Webhooks -> add endpoint
@@ -109,18 +128,6 @@ return [
     'stripe' => [
         'secret_key' => '',
         'webhook_secret' => '',
-    ],
-
-    // --- Plesk -----------------------------------------------------------------
-    // Lets customers manage email accounts and DNS for domains you host.
-    // Create the key on the server with:
-    //   plesk bin secret_key -c -ip-address 127.0.0.1 -description "Rowan Copy portal"
-    'plesk' => [
-        'url' => 'https://127.0.0.1:8443',
-        'key' => '',
-        // 127.0.0.1 uses Plesk's self-signed certificate, so don't verify it.
-        // If you point 'url' at a real hostname, set this to true.
-        'verify_tls' => false,
     ],
 
     // Set to false to close sign-ups (existing customers can still log in).
@@ -156,13 +163,11 @@ return [
     // Your server's public IP address. Shown to customers connecting their own domain.
     'server_ip' => '',
 
-    // Where customer sites with their own domain are hosted. See infra/README.md.
-    //   'plesk': today's Plesk server (sites rendered live by this app; uses server_ip).
-    //   'files': DigitalOcean + Caddy. Sites are published as files to sites_root on the
-    //            shared NFS mount, and customers point their domain at lb_ip.
-    // The RC_HOSTING_PROVIDER environment variable overrides 'provider'.
+    // Where customer sites with their own domain are hosted: DigitalOcean + Caddy.
+    // Sites are published as files to sites_root, and customers point their domain
+    // at lb_ip (or server_ip when there's no load balancer). See infra/README.md.
     'hosting' => [
-        'provider'      => 'plesk',
+        'provider'      => 'files',
         'sites_root'    => '/srv/sites',
         'releases_root' => '/srv/releases',
         'lb_ip'         => '', // the DigitalOcean load balancer's IP

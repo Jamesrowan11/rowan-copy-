@@ -2,11 +2,8 @@
 // ============================================================================
 // ROWAN COPY: HOSTING PROVIDERS
 // Everything that puts a customer site on its own domain goes through
-// hosting(). config.php 'hosting' => ['provider' => ...] picks:
-//   'plesk' – today's setup. Sites are rendered live by index.php; Plesk
-//             aliases / add-on domains route the domain to this app.
-//   'files' – DigitalOcean + Caddy. Each site is published as static files
-//             to <sites_root>/<domain>/ on the shared NFS mount.
+// hosting(): DigitalOcean + Caddy. Each site is published as static files
+// to <sites_root>/<domain>/ on the shared storage, and Caddy serves them.
 // Sites without a custom domain (rowancopy.com/s/slug) are always rendered
 // live by this app, whichever provider is active.
 // ============================================================================
@@ -36,53 +33,6 @@ interface HostingProvider
 
     /** Whether domains on this provider can have email accounts managed in the portal. */
     public function offersEmail(): bool;
-}
-
-/** Today's Plesk server: the app renders sites live, Plesk routes the domains. */
-final class PleskHostingProvider implements HostingProvider
-{
-    public function publishSite(array $site, string $domain): void
-    {
-        // Nothing to copy: index.php renders the published version on every visit.
-    }
-
-    public function removeSite(string $domain): void
-    {
-        // index.php stops serving it as soon as the database says so.
-    }
-
-    public function addDomain(string $domain, int $userId, bool $bought): void
-    {
-        if (!$bought) {
-            plesk_add_site_alias($domain);
-            return;
-        }
-        // A real Plesk domain (not an alias), so it can have email accounts.
-        plesk_add_hosted_domain($domain);
-        $pleskSiteId = plesk_find_domain($domain);
-        if ($pleskSiteId) {
-            db()->prepare('INSERT INTO hosting_domains (user_id, domain, plesk_site_id) VALUES (?, ?, ?)
-                ON CONFLICT(domain) DO UPDATE SET user_id = excluded.user_id, plesk_site_id = excluded.plesk_site_id')
-                ->execute([$userId, $domain, $pleskSiteId]);
-        }
-    }
-
-    public function removeDomain(string $domain, bool $bought): void
-    {
-        if (!$bought) {
-            plesk_remove_site_alias($domain);
-        }
-    }
-
-    public function targetIp(): string
-    {
-        return (string) cfg('server_ip', '');
-    }
-
-    public function offersEmail(): bool
-    {
-        return true;
-    }
 }
 
 /**
@@ -243,15 +193,15 @@ function hosting(): HostingProvider
     }
     $c = hosting_settings();
     return $provider = match ($c['provider']) {
-        'files' => new FilesHostingProvider($c['sites_root'], $c['releases_root'], $c['lb_ip']),
-        'plesk' => new PleskHostingProvider(),
+        // 'plesk' is the old setting from before the move to DigitalOcean; it means the same now.
+        'files', 'plesk' => new FilesHostingProvider($c['sites_root'], $c['releases_root'], (string) ($c['lb_ip'] ?: cfg('server_ip', ''))),
         default => throw new HostingError('Unknown hosting provider in config.php: ' . $c['provider']),
     };
 }
 
 function hosting_settings(): array
 {
-    $c = (array) cfg('hosting', []) + ['provider' => 'plesk', 'sites_root' => '/srv/sites', 'releases_root' => '/srv/releases', 'lb_ip' => ''];
+    $c = (array) cfg('hosting', []) + ['provider' => 'files', 'sites_root' => '/srv/sites', 'releases_root' => '/srv/releases', 'lb_ip' => ''];
     $c['provider'] = (string) (getenv('RC_HOSTING_PROVIDER') ?: $c['provider']);
     return $c;
 }

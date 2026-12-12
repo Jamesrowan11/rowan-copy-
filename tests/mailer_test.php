@@ -35,7 +35,7 @@ function requests(string $tmp): array
     return array_map(fn ($l) => json_decode($l, true), array_filter(explode("\n", (string) @file_get_contents("$tmp/requests.jsonl"))));
 }
 
-check('without a token, PHP mail() is used (today\'s Plesk setup)', mail_transport() === 'php_mail');
+check('without a token, PHP mail() is used (fallback)', mail_transport() === 'php_mail');
 
 putenv('ZEPTOMAIL_TOKEN=good-token');
 putenv("RC_ZEPTOMAIL_TEST_URL=http://127.0.0.1:$port/v1.1/email");

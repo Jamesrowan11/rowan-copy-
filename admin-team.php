@@ -6,7 +6,7 @@ require __DIR__ . '/lib/layout.php';
 $user = require_admin();
 $inviteLink = null;
 
-/** The main Rowan Copy domain for staff email, and how mailboxes are made there ('zoho', a Plesk site id, or null). */
+/** The main Rowan Copy domain for staff email, and whether Zoho Mail can make mailboxes there ('zoho' or null). */
 function main_mail_domain(): array
 {
     $host = strtolower((string) (cfg('mail_domain') ?: parse_url((string) cfg('base_url'), PHP_URL_HOST)));
@@ -14,7 +14,7 @@ function main_mail_domain(): array
     if (zoho_mail_enabled()) {
         return [$host, 'zoho'];
     }
-    return [$host, plesk_enabled() ? plesk_find_domain($host) : null];
+    return [$host, null];
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 // Optional: create their email account on the main domain first,
-                // so a Plesk error doesn't leave a half-made team member.
+                // so a Zoho error doesn't leave a half-made team member.
                 $mailLocal = strtolower(post_str('mailbox', 64));
                 $mailNote = '';
                 if ($mailLocal !== '') {
@@ -43,14 +43,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (strlen($pw) < 10) {
                         throw new RuntimeException('Give the new email account a password of at least 10 characters.');
                     }
-                    if ($mainSite === 'zoho') {
-                        if (!preg_match('/^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/', $mailLocal)) {
-                            throw new RuntimeException('Use only letters, numbers, dots, dashes and underscores before the @.');
-                        }
-                        zmail_create_account("$mailLocal@$mainDomain", $pw, $name);
-                    } else {
-                        plesk_create_mailbox((int) $mainSite, $mailLocal, $pw);
+                    if (!preg_match('/^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/', $mailLocal)) {
+                        throw new RuntimeException('Use only letters, numbers, dots, dashes and underscores before the @.');
                     }
+                    zmail_create_account("$mailLocal@$mainDomain", $pw, $name);
                     $mailNote = " Created the email account {$mailLocal}@{$mainDomain}.";
                 }
 
