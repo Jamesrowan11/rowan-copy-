@@ -2,7 +2,7 @@
 // ============================================================================
 // POST api/site.php: everything in the editor that isn't AI.
 // action = publish | unpublish | restore | settings | domain | connect_domain | accept_code_terms | get_html
-//          | save_html | duplicate | delete | upload | delete_image
+//          | save_html | get_raw | save_visual | duplicate | delete | upload | delete_image
 // ============================================================================
 
 require __DIR__ . '/../lib/bootstrap.php';
@@ -151,6 +151,35 @@ switch ($_POST['action'] ?? '') {
         $pdo->prepare('UPDATE sites SET current_version_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')->execute([$vid, $siteId]);
         json_out(['ok' => true, 'html' => render_site_html($html, $site),
             'version' => ['id' => $vid, 'instruction' => 'Edited the code by hand', 'created_at' => gmdate('Y-m-d H:i:s')]]);
+
+    // Edit on the page (assets/visual-editor.js): any plan. Text, images, links and
+    // sections only, so a save may not add scripts or event handlers the page
+    // didn't already have (that's what Edit code is for).
+    case 'get_raw':
+        $v = $pdo->prepare('SELECT html FROM versions WHERE id = ?');
+        $v->execute([(int) $site['current_version_id']]);
+        json_out(['ok' => true, 'html' => (string) $v->fetchColumn()]);
+
+    case 'save_visual':
+        $html = (string) ($_POST['html'] ?? '');
+        if (strlen($html) > 1_000_000) {
+            json_out(['error' => 'That page is too large (1 MB maximum).'], 422);
+        }
+        if (stripos($html, '<body') === false) {
+            json_out(['error' => 'Something went wrong reading your page. Please try again.'], 422);
+        }
+        $v = $pdo->prepare('SELECT html FROM versions WHERE id = ?');
+        $v->execute([(int) $site['current_version_id']]);
+        $before = (string) $v->fetchColumn();
+        if (!visual_edit_allowed($before, $html)) {
+            json_out(['error' => 'On-page editing can change text, photos, links and sections, but not add code. Use Edit code for that.'], 422);
+        }
+        $label = mb_substr(trim((string) ($_POST['summary'] ?? '')), 0, 120) ?: 'Edited on the page';
+        $pdo->prepare('INSERT INTO versions (site_id, html, instruction) VALUES (?, ?, ?)')->execute([$siteId, $html, $label]);
+        $vid = (int) $pdo->lastInsertId();
+        $pdo->prepare('UPDATE sites SET current_version_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')->execute([$vid, $siteId]);
+        json_out(['ok' => true, 'html' => render_site_html($html, $site),
+            'version' => ['id' => $vid, 'instruction' => $label, 'created_at' => gmdate('Y-m-d H:i:s')]]);
 
     case 'duplicate':
         $count = $pdo->prepare('SELECT COUNT(*) FROM sites WHERE user_id = ?');

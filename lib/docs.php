@@ -16,6 +16,7 @@ function docs_pages(): array
         'dashboard' => ['Getting started', 'Your dashboard', 'A tour of My sites, the sidebar and the search box.'],
         'build' => ['Websites', 'Build a new website', 'Describe your business and get a website in about a minute.'],
         'edit' => ['Websites', 'Change your website with AI', 'Ask for changes in plain words and preview them on any screen size.'],
+        'visual' => ['Websites', 'Edit on the page', 'Click to change text, photos, links, sizes and sections, like Wix or GoDaddy.'],
         'images' => ['Websites', 'Add your photos', 'Upload images and put them on your site.'],
         'publish' => ['Websites', 'Publish, unpublish and history', 'Put changes live, take a site offline, and undo anything.'],
         'settings' => ['Websites', 'Site settings and tools', 'Name, web address, duplicate, download and delete.'],

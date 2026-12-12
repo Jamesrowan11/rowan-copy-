@@ -1024,3 +1024,35 @@ button.chip { border: 0; font-family: inherit; }
 .site-pick select { margin: 0; padding: 7px 10px; border-radius: 10px; font-size: .88rem; max-width: 220px; }
 @media (max-width: 760px) { .site-pick, .site-pick select { width: 100%; max-width: none; } }
 .del-user { display: inline-block; } .del-user[open] { display: block; margin-top: 6px; } .del-user form { margin-top: 6px; } .del-user summary { list-style: none; } .del-user summary::-webkit-details-marker { display: none; }
+
+/* Edit on the page (assets/visual-editor.js) */
+.vis-start { white-space: nowrap; }
+.vis-start svg { width: 15px; height: 15px; }
+.vis-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; background: var(--brand-soft); border-bottom: 1px solid #f1cfa9; font-size: .9rem; }
+.vis-bar-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.vis-bar.is-dirty #vis-save { box-shadow: 0 0 0 3px rgba(224,138,60,.35); }
+.frame.is-editing { box-shadow: 0 0 0 3px var(--accent), 0 10px 30px rgba(20,35,63,.14); }
+body.vis-on .ed-publish, body.vis-on .view-toggle { opacity: .45; pointer-events: none; }
+.vis-tools { position: absolute; z-index: 5; display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: var(--brand); box-shadow: 0 8px 24px rgba(20,35,63,.3); }
+.vis-tools button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 0; border-radius: 7px; background: none; color: #fff; font: 600 .82rem Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.vis-tools button:hover:not(:disabled) { background: rgba(255,255,255,.14); }
+.vis-tools button:disabled { opacity: .35; cursor: default; }
+.vis-tools button svg { width: 14px; height: 14px; }
+.vis-tools .vis-danger { color: #ffb4ab; }
+.vis-tools .vis-ok { background: var(--accent); color: var(--brand); }
+.vis-tools .vis-ok:hover { background: var(--accent) !important; filter: brightness(1.05); }
+.vis-img-current { display: block; width: 100%; max-height: 200px; object-fit: contain; background: var(--navy-50); border-radius: 10px; margin-bottom: 12px; }
+.vis-img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; max-height: 190px; overflow-y: auto; margin: 6px 0 10px; }
+.vis-img-choice { padding: 0; border: 2px solid transparent; border-radius: 8px; background: var(--navy-50); cursor: pointer; aspect-ratio: 1; overflow: hidden; }
+.vis-img-choice img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vis-img-choice.is-on { border-color: var(--accent); }
+.vis-upload { margin-bottom: 12px; cursor: pointer; }
+#vis-img-dlg { width: min(520px, calc(100vw - 32px)); }
+@media (max-width: 760px) {
+  .vis-bar-help { display: none; }
+  .vis-tools button { padding: 7px 8px; }
+  .ed .preview-bar { flex-wrap: wrap; }
+}
+.vis-handle { position: absolute; z-index: 6; width: 24px; height: 24px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: var(--accent); box-shadow: 0 2px 8px rgba(20,35,63,.4); cursor: nwse-resize; touch-action: none; }
+.frame.is-resizing, .frame.is-resizing * { cursor: nwse-resize !important; user-select: none; }
+#vis-img-size { padding: 0; margin-top: 6px; accent-color: var(--accent); }
