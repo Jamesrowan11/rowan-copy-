@@ -628,6 +628,23 @@ function public_url(array $site): string
 }
 
 /** Fill in the placeholders the AI puts in generated HTML. */
+/**
+ * Code in a page: every <script> block, inline event handler (onclick=...),
+ * javascript: link, <iframe>/<object>/<embed>, and <base>/<meta refresh>.
+ * On-page edits may keep, move, copy or drop these, but never introduce new ones.
+ */
+function page_code_parts(string $html): array
+{
+    preg_match_all('~<script\b[^>]*>.*?</script\s*>|\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)|javascript\s*:|<(iframe|object|embed|base)\b[^>]*>|<meta\b[^>]*http-equiv[^>]*>~is', $html, $m);
+    return array_map(fn ($x) => strtolower(preg_replace('/\s+/', ' ', $x)), $m[0]);
+}
+
+function visual_edit_allowed(string $before, string $after): bool
+{
+    // Copying a section may repeat code the page already had; that's fine.
+    return !array_diff(array_unique(page_code_parts($after)), page_code_parts($before));
+}
+
 function render_site_html(string $html, array $site): string
 {
     return str_replace('{{FORM_ACTION}}', h(base_url('form.php?s=' . rawurlencode($site['slug']))), $html);

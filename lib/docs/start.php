@@ -2,7 +2,7 @@
 <p class="dc-lead">Rowan Copy builds your business a website with AI, hosts it, and gives you your own domain, email and a private portal for your team and clients. This manual shows you how to do everything, step by step.</p>
 <div class="dc-cards">
   <a href="<?= h(docs_url('build')) ?>"><strong>Build a website</strong><span>Describe your business, get a site in a minute.</span></a>
-  <a href="<?= h(docs_url('edit')) ?>"><strong>Change your website</strong><span>Ask the AI for changes in plain words.</span></a>
+  <a href="<?= h(docs_url('visual')) ?>"><strong>Edit on the page</strong><span>Click any text or photo to change it.</span></a>
   <a href="<?= h(docs_url('domains-buy')) ?>"><strong>Get a domain</strong><span>yourbusiness.com, set up for you.</span></a>
   <a href="<?= h(docs_url('email-setup')) ?>"><strong>Business email</strong><span>you@yourbusiness.com on your phone.</span></a>
   <a href="<?= h(docs_url('portal')) ?>"><strong>Portal add-on</strong><span>Sign-in area for staff and clients.</span></a>
@@ -15,6 +15,6 @@
 <?= d_steps([
   'Create your free account at ' . d_app('register.php', 'rowancopy.com') . '.',
   'Click <span class="ui">Build a new website</span>, describe your business, and pick a style.',
-  'Ask the AI for any changes, then click <span class="ui">Publish</span>.',
+  'Click <span class="ui">Edit on the page</span> to change text and photos yourself, or ask the AI for bigger changes. Then click <span class="ui">Publish</span>.',
   'Optional: buy or connect your own domain, set up email, and add the Portal.',
 ]) ?>

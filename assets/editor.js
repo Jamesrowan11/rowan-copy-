@@ -503,6 +503,28 @@
     });
   });
 
+  // ---------- hooks for "Edit on the page" (visual-editor.js) ----------
+  window.RCEditor = {
+    afterSave: function (r) {
+      RC.html = r.html;
+      RC.currentVersionId = r.version.id;
+      RC.versions.unshift(r.version);
+      setPreview(r.html);
+      renderHistory();
+      renderStatus();
+      renderChat();
+    },
+    showDraft: function () { if (view === 'live') setView('draft'); },
+    imagesChanged: function () { renderImages(); },
+    askAI: function (prefix) {
+      if (typeof openTab === 'function') openTab('chat');
+      var box = $('#instruction');
+      box.value = prefix;
+      box.focus();
+      box.setSelectionRange(prefix.length, prefix.length);
+    },
+  };
+
   // ---------- start ----------
   setPreview(RC.html);
   renderStatus();

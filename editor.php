@@ -243,6 +243,15 @@ $targetIp = hosting()->targetIp();
           <button class="view active" role="radio" aria-checked="true" data-view="draft"><i class="dot dot-draft"></i>Draft</button>
           <button class="view" role="radio" aria-checked="false" data-view="live" id="view-live"><i class="dot dot-live"></i>Live</button>
         </div>
+        <button type="button" class="btn btn-accent btn-sm vis-start" id="visual-btn"><?= icon('pencil') ?> Edit on the page</button>
+      </div>
+      <div class="vis-bar" id="visual-bar" hidden>
+        <span class="vis-bar-text"><strong>Editing your page.</strong> <span class="vis-bar-help">Click any text to change it, click a photo to swap it, and use the section buttons to move, copy or delete.</span></span>
+        <span class="vis-bar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="vis-undo" disabled><?= icon('restore') ?> Undo</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="vis-cancel">Cancel</button>
+          <button type="button" class="btn btn-accent btn-sm" id="vis-save" disabled>Save changes</button>
+        </span>
       </div>
       <div class="frame-wrap">
         <div class="frame" id="frame">
@@ -250,6 +259,26 @@ $targetIp = hosting()->targetIp();
           <!-- sandbox without allow-same-origin: the customer's page can't touch Rowan Copy -->
           <iframe id="preview" sandbox="allow-scripts allow-popups" title="Website preview (draft)"></iframe>
           <iframe id="live-frame" sandbox="allow-scripts allow-popups" title="Website preview (live)" hidden></iframe>
+          <!-- Edit on the page: same-origin so the editor can reach in, but NO scripts, so the page's own code never runs -->
+          <iframe id="visual-frame" sandbox="allow-same-origin" title="Edit your page" hidden></iframe>
+          <div class="vis-tools" id="vis-section" hidden role="toolbar" aria-label="Section">
+            <button type="button" data-sec="up" title="Move section up" aria-label="Move section up">↑</button>
+            <button type="button" data-sec="down" title="Move section down" aria-label="Move section down">↓</button>
+            <button type="button" data-sec="less" title="Less space above and below" aria-label="Less space">Space −</button>
+            <button type="button" data-sec="more" title="More space above and below" aria-label="More space">Space +</button>
+            <button type="button" data-sec="copy" title="Copy section">Copy</button>
+            <button type="button" data-sec="delete" title="Delete section" class="vis-danger">Delete</button>
+            <button type="button" data-sec="ai" title="Ask the AI to change this section"><?= icon('sparkles') ?> Ask AI</button>
+          </div>
+          <button type="button" class="vis-handle" id="vis-img-handle" hidden aria-label="Drag to resize the photo" title="Drag to resize"></button>
+          <div class="vis-tools" id="vis-text" hidden role="toolbar" aria-label="Text">
+            <button type="button" data-txt="bold" title="Bold" aria-label="Bold"><strong>B</strong></button>
+            <button type="button" data-txt="italic" title="Italic" aria-label="Italic"><em>I</em></button>
+            <button type="button" data-txt="smaller" title="Smaller text" aria-label="Smaller text">A−</button>
+            <button type="button" data-txt="bigger" title="Bigger text" aria-label="Bigger text">A+</button>
+            <button type="button" data-txt="link">Add link</button>
+            <button type="button" data-txt="done" class="vis-ok"><?= icon('check') ?> Done</button>
+          </div>
           <div id="empty-state" class="empty-state" hidden>
             <span class="plus"><?= icon('sparkles') ?></span>
             <h2>Your site will appear here</h2>
@@ -260,6 +289,38 @@ $targetIp = hosting()->targetIp();
     </section>
   </div>
 </div>
+<dialog class="dlg" id="vis-img-dlg" aria-labelledby="vis-img-title">
+  <form id="vis-img-form" method="dialog">
+    <h2 id="vis-img-title">Change photo</h2>
+    <img id="vis-img-current" class="vis-img-current" alt="">
+    <p class="kicker">Your photos</p>
+    <div class="vis-img-grid" id="vis-img-grid"></div>
+    <label class="btn btn-ghost btn-sm vis-upload"><span id="vis-img-upload-label">Upload a new photo</span><input type="file" id="vis-img-file" accept="image/*" hidden></label>
+    <label>Size <span class="muted small" id="vis-img-size-out">Original</span>
+      <input type="range" id="vis-img-size" min="10" max="100" step="5" value="100" aria-describedby="vis-img-size-out"></label>
+    <label>Describe the photo (for people using screen readers, and for Google) <input id="vis-img-alt" maxlength="200" placeholder="e.g. Fresh bread on our counter"></label>
+    <div class="dlg-foot">
+      <button type="button" class="btn btn-ghost btn-danger-text" id="vis-img-remove">Remove photo</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn btn-ghost" data-close-dlg>Cancel</button>
+      <button class="btn btn-accent">Use this photo</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="dlg" id="vis-link-dlg" aria-labelledby="vis-link-title">
+  <form id="vis-link-form" method="dialog">
+    <h2 id="vis-link-title">Link</h2>
+    <label>Where should it go? <input id="vis-link-url" placeholder="example.com, an email, a phone number, or #contact" autocomplete="off"></label>
+    <p class="muted small">Web addresses, email addresses and phone numbers all work.</p>
+    <div class="dlg-foot">
+      <button type="button" class="btn btn-ghost btn-danger-text" id="vis-link-remove">Remove link</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn btn-ghost" data-close-dlg>Cancel</button>
+      <button class="btn btn-accent">Save link</button>
+    </div>
+  </form>
+</dialog>
 <script>window.RC = <?= json_encode($state, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <script src="<?= h(base_url('assets/editor.js')) ?>"></script>
+<script src="<?= h(base_url('assets/visual-editor.js')) ?>"></script>
 <?php page_footer();
