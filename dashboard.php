@@ -14,6 +14,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $count = db()->prepare('SELECT COUNT(*) FROM sites WHERE user_id = ?');
     $count->execute([$user['id']]);
 
+    $blank = ($_POST['mode'] ?? '') === 'blank';
+    if ($blank && $name !== '' && (int) $count->fetchColumn() < max_sites($user)) {
+        // Build it yourself: a starter page, no AI.
+        db()->prepare('INSERT INTO sites (user_id, name, slug, brief) VALUES (?, ?, ?, ?)')
+            ->execute([$user['id'], $name, unique_slug($name), '']);
+        $newId = (int) db()->lastInsertId();
+        db()->prepare('INSERT INTO versions (site_id, html, instruction) VALUES (?, ?, ?)')->execute([$newId, blank_site_html($name), 'Started from a blank page']);
+        db()->prepare('UPDATE sites SET current_version_id = ? WHERE id = ?')->execute([(int) db()->lastInsertId(), $newId]);
+        redirect('editor.php?id=' . $newId . '&visual=1');
+    }
+    $count->execute([$user['id']]);
     if ($name === '' || mb_strlen($brief) < 20) {
         $error = 'Please give your business name and at least a sentence or two about it.';
     } elseif ((int) $count->fetchColumn() >= max_sites($user)) {
@@ -223,6 +234,7 @@ page_header('My sites');
     <section class="step" data-step="1">
       <label>What's your business called?
         <input name="name" required maxlength="80" placeholder="e.g. Maple Street Bakery" value="<?= h(post_str('name', 80)) ?>"></label>
+      <p class="builder-alt">Rather design it yourself? <button type="submit" name="mode" value="blank" class="link" formnovalidate>Start with a blank page</button> and build it with simple tools: add sections, photos, buttons and animations. No AI needed.</p>
     </section>
     <section class="step" data-step="2" hidden>
       <label>Describe your business and the website you want

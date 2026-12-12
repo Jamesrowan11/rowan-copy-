@@ -7,6 +7,7 @@
   '<strong>Style:</strong> pick a look (Warm &amp; friendly, Modern &amp; minimal, Bold &amp; colorful, or Classic &amp; elegant).',
   'Click <span class="ui">Build my website</span>. When it\'s ready, the editor opens with your new site.',
 ]) ?>
+<?= d_tip('<p>Prefer to design it yourself? After typing the name, click <span class="ui">Start with a blank page</span>. You get a starter page with a menu, a welcome banner, an about section, three boxes and a contact form, and the editor opens so you can change everything with ' . d_link('visual', 'Edit on the page') . '. No AI edits are used.</p>', 'note') ?>
 <?= d_tip('<p>The more detail you give, the better the first design. Include your phone number, address, opening hours, services and prices if you want them on the site. You can always change everything later.</p>') ?>
 <h2>What counts toward your monthly AI allowance</h2>
 <p>Each new website and each change you ask the AI for uses one "AI design or edit". Your allowance resets on the 1st of every month.</p>
