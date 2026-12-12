@@ -264,6 +264,9 @@ function migrate(PDO $pdo): void
     add_column($pdo, 'users', 'mail_subscription_status', 'TEXT');
     add_column($pdo, 'users', 'mail_billing_from', 'TEXT'); // when billing old accounts starts (UTC)
     $pdo->exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS stripe_old_ids (id INTEGER PRIMARY KEY, account TEXT NOT NULL, tbl TEXT NOT NULL,
+        row_id INTEGER NOT NULL, col TEXT NOT NULL, value TEXT NOT NULL, handled INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
     // Outside websites: custom-built sites hosted elsewhere (e.g. rowanheatingandair.com),
     // listed in the customer's account with visitor stats but not edited here.
     add_column($pdo, 'sites', 'external_url', 'TEXT');

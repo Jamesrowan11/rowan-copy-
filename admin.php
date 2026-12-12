@@ -6,7 +6,7 @@ require __DIR__ . '/lib/layout.php';
 
 $user = require_staff();
 $isAdmin = is_admin($user);
-const ADMIN_ONLY_ACTIONS = ['suspend', 'unsuspend', 'set_limit', 'set_plan', 'takedown', 'restore_site', 'delete_user', 'delete_spam', 'link_external', 'unlink_external', 'badge_off', 'badge_on'];
+const ADMIN_ONLY_ACTIONS = ['suspend', 'unsuspend', 'set_limit', 'set_plan', 'takedown', 'restore_site', 'delete_user', 'delete_spam', 'link_external', 'unlink_external', 'badge_off', 'badge_on', 'old_sub_done'];
 
 $resetLink = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -87,6 +87,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             delete_user_account($uid);
             flash($target['email'] . ' was deleted, with its websites, messages and email accounts. Any subscriptions were cancelled.');
+            break;
+        case 'old_sub_done':
+            $pdo->prepare('UPDATE stripe_old_ids SET handled = 1 WHERE id = ?')->execute([(int) ($_POST['old_id'] ?? 0)]);
+            flash('Marked as handled.');
             break;
         case 'delete_spam':
             $n = 0;
@@ -249,6 +253,19 @@ page_header('Admin');
         <details><summary class="link small">Show them</summary><span class="small"><?= h(implode(', ', array_map(fn ($a) => $a['email'], array_slice($spamAccounts, 0, 100)))) ?><?= count($spamAccounts) > 100 ? '…' : '' ?></span></details></span>
       <?= admin_button('delete_spam', 'Delete them', [], 'Delete ' . count($spamAccounts) . ' likely spam accounts? This cannot be undone.') ?>
     </div>
+  <?php endif; ?>
+  <?php if ($isAdmin && ($oldSubs = stripe_old_subscriptions())): ?>
+  <div class="card">
+    <h2>Still billed in your old Stripe account</h2>
+    <p class="muted small">You switched Rowan Copy to a new Stripe account. These subscriptions are still in the old one, so they keep charging there, and changes made there (a cancellation, a failed payment) no longer reach Rowan Copy. For each one, either cancel it in the old Stripe Dashboard and ask the customer to subscribe again on their Billing page, or leave it running and manage it by hand. Click Done once you've dealt with it.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Customer</th><th>What</th><th>Old subscription</th><th></th></tr>
+      <?php foreach ($oldSubs as $o): ?>
+        <tr><td><?= h((string) $o['email']) ?></td><td><?= h((string) $o['what']) ?></td><td><code><?= h($o['value']) ?></code></td>
+          <td><?= admin_button('old_sub_done', 'Done', ['old_id' => $o['id']]) ?></td></tr>
+      <?php endforeach; ?>
+    </table></div>
+  </div>
   <?php endif; ?>
   <?php if ($isAdmin): $externals = db()->query('SELECT s.id, s.name, s.external_url, u.email FROM sites s JOIN users u ON u.id = s.user_id WHERE s.external_url IS NOT NULL ORDER BY s.id')->fetchAll(); ?>
   <div class="card">
