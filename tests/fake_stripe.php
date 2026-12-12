@@ -19,7 +19,18 @@ $sub = function (array $s) use (&$db) {
 };
 header('Content-Type: application/json');
 $out = null;
-if ($path === '/v1/prices' && $m === 'GET') {
+if ($path === '/v1/webhook_endpoints' && $m === 'GET') {
+    $out = ['object' => 'list', 'data' => array_values($db['webhooks'] ?? []), 'has_more' => false, 'url' => '/v1/webhook_endpoints'];
+} elseif ($path === '/v1/webhook_endpoints' && $m === 'POST') {
+    $w = ['id' => $id('we'), 'object' => 'webhook_endpoint', 'url' => $body['url'], 'enabled_events' => $body['enabled_events']];
+    $db['webhooks'][$w['id']] = $w;
+    $out = $w + ['secret' => 'whsec_test'];
+} elseif (preg_match('#^/v1/webhook_endpoints/(\w+)$#', $path, $mm)) {
+    $out = $db['webhooks'][$mm[1]];
+} elseif ($path === '/v1/account') {
+    // A different secret key acts like a different Stripe account.
+    $out = ['id' => 'acct_' . substr(md5(str_replace('_rotated', '', (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? ''))), 0, 8), 'object' => 'account'];
+} elseif ($path === '/v1/prices' && $m === 'GET') {
     $found = array_values(array_filter($db['prices'], fn ($p) => in_array($p['lookup_key'], (array) ($q['lookup_keys'] ?? []), true)));
     $out = ['object' => 'list', 'data' => $found, 'has_more' => false];
 } elseif ($path === '/v1/products' && $m === 'POST') {

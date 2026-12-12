@@ -103,7 +103,79 @@ function stripe(): \Stripe\StripeClient
     if (!empty(cfg('stripe')['api_base'])) {
         $conf['api_base'] = (string) cfg('stripe')['api_base']; // only for local testing against a mock
     }
-    return new \Stripe\StripeClient($conf);
+    $client = new \Stripe\StripeClient($conf);
+    stripe_account_guard($client);
+    return $client;
+}
+
+/**
+ * Notices when config.php now holds a different Stripe account's key (for example after
+ * moving to a new Stripe account). IDs saved from the old account (customers,
+ * subscriptions, auto-created prices) don't exist in the new one, so they are set aside
+ * in stripe_old_ids and cleared; Stripe creates fresh ones on the next purchase.
+ * A new key for the SAME account (a rotated key) changes nothing.
+ */
+function stripe_account_guard(\Stripe\StripeClient $client): void
+{
+    static $checked = false;
+    if ($checked) {
+        return;
+    }
+    $checked = true;
+    $hash = substr(hash('sha256', (string) cfg('stripe')['secret_key']), 0, 16);
+    if (kv_get('stripe_key_hash') === $hash) {
+        return;
+    }
+    try {
+        $account = (string) $client->accounts->retrieve()->id;
+    } catch (\Throwable $e) {
+        return; // Stripe unreachable or key wrong: try again on the next request.
+    }
+    $before = kv_get('stripe_account');
+    if ($before !== '' && $before !== $account) {
+        stripe_forget_account($before);
+    }
+    kv_set('stripe_account', $account);
+    kv_set('stripe_key_hash', $hash);
+}
+
+/** Moves every ID from the old Stripe account into stripe_old_ids and clears it. */
+function stripe_forget_account(string $oldAccount): void
+{
+    $pdo = db();
+    $pdo->beginTransaction();
+    $keep = $pdo->prepare('INSERT INTO stripe_old_ids (account, tbl, row_id, col, value) VALUES (?, ?, ?, ?, ?)');
+    $cols = [
+        ['users', 'stripe_customer_id'], ['users', 'stripe_subscription_id'], ['users', 'mail_subscription_id'],
+        ['sites', 'portal_subscription_id'], ['domain_orders', 'stripe_subscription_id'],
+    ];
+    foreach ($cols as [$tbl, $col]) {
+        $rows = $pdo->query("SELECT id, $col AS v FROM $tbl WHERE $col IS NOT NULL AND $col != ''")->fetchAll();
+        foreach ($rows as $r) {
+            $keep->execute([$oldAccount, $tbl, (int) $r['id'], $col, (string) $r['v']]);
+        }
+        $pdo->exec("UPDATE $tbl SET $col = NULL WHERE $col IS NOT NULL");
+    }
+    $pdo->exec("DELETE FROM kv WHERE k LIKE 'stripe_price:%' OR k LIKE 'stripe_product:%'");
+    $pdo->commit();
+    error_log("Rowan Copy: Stripe account changed from $oldAccount; old customer and subscription IDs set aside.");
+}
+
+/** Customers who still have a subscription in an old Stripe account (for the admin page). */
+function stripe_old_subscriptions(): array
+{
+    return db()->query("SELECT o.id, o.account, o.tbl, o.col, o.value, o.row_id,
+            COALESCE(u.email, su.email, du.email) AS email,
+            CASE o.tbl WHEN 'users' THEN CASE o.col WHEN 'mail_subscription_id' THEN 'Email accounts' ELSE 'Plan: ' || COALESCE(u.plan, '') END
+                WHEN 'sites' THEN 'Portal add-on: ' || COALESCE(s.name, '') ELSE 'Domain: ' || COALESCE(d.domain, '') END AS what
+        FROM stripe_old_ids o
+        LEFT JOIN users u ON o.tbl = 'users' AND u.id = o.row_id
+        LEFT JOIN sites s ON o.tbl = 'sites' AND s.id = o.row_id
+        LEFT JOIN users su ON su.id = s.user_id
+        LEFT JOIN domain_orders d ON o.tbl = 'domain_orders' AND d.id = o.row_id
+        LEFT JOIN users du ON du.id = d.user_id
+        WHERE o.col != 'stripe_customer_id' AND o.handled = 0
+        ORDER BY email")->fetchAll();
 }
 
 /** The Stripe customer for this user, created on first use. */

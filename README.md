@@ -186,6 +186,11 @@ Unlinking a domain only removes it from the portal. Nothing changes in Plesk.
    Copy its **Signing secret** (`whsec_...`) into `'webhook_secret'`.
 4. **Customer portal:** Settings → Billing → **Customer portal**: turn it on, allow customers to update payment methods, view invoices and cancel, and allow switching plans with all three products and both of their prices added, so customers can upgrade, downgrade, or move between monthly and yearly.
 
+**Shortcut for steps 1 and 3:** put the secret key in `config.php`, then run
+`sudo -u www-data RC_CONFIG=/etc/rowancopy/config.php php cli/stripe-setup.php`. It creates the plan products and prices (from each plan's `price` / `price_yearly`) and the webhook, and prints the price IDs and signing secret to paste into `config.php`. Running it again is safe.
+
+**Moving to a new Stripe account:** put the new account's secret key in `config.php`, run `cli/stripe-setup.php`, and paste what it prints. The first time the site talks to the new account it sets aside every customer and subscription ID from the old account (they don't exist in the new one), so customers get a fresh Stripe customer on their next purchase. Their plans stay as they are. Subscriptions still running in the old account keep charging there and are listed on **Admin → Still billed in your old Stripe account**: cancel each in the old Dashboard and have the customer subscribe again, or keep managing it by hand. A new key for the same account changes nothing.
+
 How it works:
 - Customers pick a plan on **Billing** and pay on Stripe's secure checkout page. Their plan switches on as soon as they return.
 - Customers switch plans (up, down, monthly ↔ yearly) and cancel right on the **Billing** page. The price difference is charged or credited immediately, and a switch only happens if that payment succeeds. Cancelling keeps the plan until the end of the paid period.
