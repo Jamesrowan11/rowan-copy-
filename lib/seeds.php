@@ -1,0 +1,82 @@
+<?php
+// ============================================================================
+// ROWAN COPY: one-time setup steps that run on the first web request after a
+// deploy (each runs once, remembered in the kv table).
+// ============================================================================
+
+declare(strict_types=1);
+
+const SEED_ROWANHVAC = [
+    'email' => 'theresarowan777@gmail.com',
+    'name' => 'Theresa Rowan',
+    'site' => 'Rowan Heating & Air',
+    'slug' => 'rowan-heating-air',
+    'html' => __DIR__ . '/seeds/rowanheatingandair.html',
+];
+
+function run_seeds(): void
+{
+    if (PHP_SAPI === 'cli' || kv_get('seed:rowanhvac') !== '') {
+        return;
+    }
+    kv_set('seed:rowanhvac', 'running ' . gmdate('c')); // one request only
+    try {
+        seed_rowanhvac();
+        kv_set('seed:rowanhvac', 'done ' . gmdate('c'));
+    } catch (Throwable $e) {
+        kv_set('seed:rowanhvac', 'failed ' . gmdate('c') . ': ' . $e->getMessage());
+        error_log('Rowan Copy seed rowanhvac: ' . $e->getMessage());
+    }
+}
+
+/**
+ * rowanheatingandair.com's home page becomes an editable Rowan Copy website in
+ * Theresa Rowan's account (created if needed). The HVAC site shows whatever she
+ * publishes here, at https://rowanheatingandair.com/ (see that repo's src/app/route.ts).
+ */
+function seed_rowanhvac(): void
+{
+    $s = SEED_ROWANHVAC;
+    $pdo = db();
+    $t = $pdo->prepare('SELECT * FROM users WHERE email = ?');
+    $t->execute([$s['email']]);
+    $user = $t->fetch();
+    $new = false;
+    if (!$user) {
+        $pdo->prepare('INSERT INTO users (email, name, password_hash, email_verified_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)')
+            ->execute([$s['email'], $s['name'], password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT)]);
+        $t->execute([$s['email']]);
+        $user = $t->fetch();
+        $new = true;
+    }
+    // Replace an "outside website" listing of the same site, if staff added one.
+    $pdo->prepare("DELETE FROM sites WHERE user_id = ? AND external_url IN ('https://rowanheatingandair.com', 'https://www.rowanheatingandair.com')")
+        ->execute([$user['id']]);
+    $taken = $pdo->prepare('SELECT user_id FROM sites WHERE slug = ?');
+    $taken->execute([$s['slug']]);
+    if (($owner = $taken->fetchColumn()) !== false) {
+        if ((int) $owner === (int) $user['id']) {
+            return; // already set up
+        }
+        throw new RuntimeException("The address {$s['slug']} is used by another account.");
+    }
+    $html = (string) file_get_contents($s['html']);
+    $pdo->beginTransaction();
+    $pdo->prepare('INSERT INTO sites (user_id, name, slug, brief) VALUES (?, ?, ?, ?)')
+        ->execute([$user['id'], $s['site'], $s['slug'], 'Rowan Heating & Air Conditioning, a family-owned HVAC company in Howard County, Maryland, since 1958. Motto: Our family serving yours.']);
+    $siteId = (int) $pdo->lastInsertId();
+    $pdo->prepare('INSERT INTO versions (site_id, html, instruction) VALUES (?, ?, ?)')
+        ->execute([$siteId, $html, 'Copied from rowanheatingandair.com']);
+    $vid = (int) $pdo->lastInsertId();
+    $pdo->prepare('UPDATE sites SET current_version_id = ?, published_version_id = ? WHERE id = ?')->execute([$vid, $vid, $siteId]);
+    $pdo->commit();
+
+    $link = $new
+        ? "Choose your password here (the link works for 7 days):\n" . base_url('reset.php?token=' . create_token((int) $user['id'], 'reset', 7 * 86400)) . "\n\nThen sign in"
+        : 'Sign in';
+    send_email($s['email'], 'Your Rowan Heating & Air website is in your Rowan Copy account',
+        "Hi " . strtok((string) $user['name'], ' ') . ",\n\nThe Rowan Heating & Air website (rowanheatingandair.com) is now in your Rowan Copy account, so you can change it yourself.\n\n"
+        . "$link at " . base_url('login.php') . " with {$s['email']}, open the website, and click \"Edit on the page\" to change text, photos and more. "
+        . "When you click Publish, rowanheatingandair.com updates within about a minute.\n\n"
+        . "How-to guides: " . help_url('visual') . "\n\n- Rowan Copy\n");
+}

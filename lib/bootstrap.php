@@ -32,6 +32,7 @@ require_once __DIR__ . '/docs.php';
 require_once __DIR__ . '/accounts.php';
 require_once __DIR__ . '/antispam.php';
 require_once __DIR__ . '/sitekit.php';
+require_once __DIR__ . '/seeds.php';
 require_once RC_ROOT . '/vendor/autoload.php';
 
 function cfg(string $key, mixed $default = null): mixed
@@ -815,6 +816,13 @@ function json_out(array $data, int $status = 200): never
     header('Content-Type: application/json');
     echo json_encode($data);
     exit;
+}
+
+// One-time setup steps after a deploy (lib/seeds.php).
+try {
+    run_seeds();
+} catch (Throwable $e) {
+    error_log('Rowan Copy seeds: ' . $e->getMessage());
 }
 
 // Security headers for the app's own pages (customer sites set their own in site.php).
