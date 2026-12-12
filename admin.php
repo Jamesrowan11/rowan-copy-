@@ -6,7 +6,7 @@ require __DIR__ . '/lib/layout.php';
 
 $user = require_staff();
 $isAdmin = is_admin($user);
-const ADMIN_ONLY_ACTIONS = ['suspend', 'unsuspend', 'set_limit', 'set_plan', 'takedown', 'restore_site', 'delete_user', 'delete_spam', 'link_external', 'unlink_external'];
+const ADMIN_ONLY_ACTIONS = ['suspend', 'unsuspend', 'set_limit', 'set_plan', 'takedown', 'restore_site', 'delete_user', 'delete_spam', 'link_external', 'unlink_external', 'badge_off', 'badge_on'];
 
 $resetLink = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -133,6 +133,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'reset_link':
             $resetLink = password_reset_link($uid);
             break;
+        case 'badge_off':
+        case 'badge_on':
+            $pdo->prepare('UPDATE sites SET hide_badge = ? WHERE id = ?')->execute([$action === 'badge_off' ? 1 : 0, $sid]);
+            sync_site_hosting($sid); // republish on its own domain
+            flash($action === 'badge_off' ? 'Badge removed from that site.' : 'Badge shown on that site again (if their plan shows it).');
+            break;
         case 'takedown':
             $pdo->prepare('UPDATE sites SET taken_down = 1 WHERE id = ?')->execute([$sid]);
             sync_site_hosting($sid);
@@ -169,7 +175,7 @@ $rows = db()->query(
 )->fetchAll();
 
 $sites = db()->query(
-    "SELECT s.id, s.name, s.slug, s.custom_domain, s.published_version_id, s.taken_down, s.updated_at, u.email,
+    "SELECT s.id, s.name, s.slug, s.custom_domain, s.published_version_id, s.taken_down, s.hide_badge, s.updated_at, u.email,
        (SELECT COALESCE(SUM(views),0) FROM page_views p WHERE p.site_id = s.id AND p.day >= date('now','-29 days')) AS views
      FROM sites s JOIN users u ON u.id = s.user_id ORDER BY s.updated_at DESC LIMIT 500"
 )->fetchAll();
@@ -323,7 +329,8 @@ page_header('Admin');
         <td><?= h(substr($s['updated_at'], 0, 16)) ?></td>
         <td class="admin-actions"><?= !$isAdmin ? '' : ($s['taken_down']
             ? admin_button('restore_site', 'Restore', ['site_id' => $s['id']])
-            : admin_button('takedown', 'Take down', ['site_id' => $s['id']], 'Take this site offline? The owner can\'t republish it until you restore it.')) ?></td>
+            : admin_button('takedown', 'Take down', ['site_id' => $s['id']], 'Take this site offline? The owner can\'t republish it until you restore it.'))
+          . (!$isAdmin ? '' : (!empty($s['hide_badge']) ? admin_button('badge_on', 'Show badge', ['site_id' => $s['id']]) : admin_button('badge_off', 'Hide badge', ['site_id' => $s['id']]))) ?></td>
       </tr>
     <?php endforeach; ?>
   </table></div>

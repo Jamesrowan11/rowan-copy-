@@ -16,6 +16,10 @@ const SEED_ROWANHVAC = [
 
 function run_seeds(): void
 {
+    if (PHP_SAPI !== 'cli' && kv_get('seed:rowanhvac-nobadge') === '') {
+        kv_set('seed:rowanhvac-nobadge', 'done ' . gmdate('c'));
+        db()->prepare('UPDATE sites SET hide_badge = 1 WHERE slug = ?')->execute([SEED_ROWANHVAC['slug']]);
+    }
     if (PHP_SAPI === 'cli' || kv_get('seed:rowanhvac') !== '') {
         return;
     }
@@ -62,7 +66,7 @@ function seed_rowanhvac(): void
     }
     $html = (string) file_get_contents($s['html']);
     $pdo->beginTransaction();
-    $pdo->prepare('INSERT INTO sites (user_id, name, slug, brief) VALUES (?, ?, ?, ?)')
+    $pdo->prepare('INSERT INTO sites (user_id, name, slug, brief, hide_badge) VALUES (?, ?, ?, ?, 1)')
         ->execute([$user['id'], $s['site'], $s['slug'], 'Rowan Heating & Air Conditioning, a family-owned HVAC company in Howard County, Maryland, since 1958. Motto: Our family serving yours.']);
     $siteId = (int) $pdo->lastInsertId();
     $pdo->prepare('INSERT INTO versions (site_id, html, instruction) VALUES (?, ?, ?)')
