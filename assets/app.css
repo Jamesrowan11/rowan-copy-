@@ -1088,3 +1088,6 @@ body.vis-on .ed-publish, body.vis-on .view-toggle { opacity: .45; pointer-events
   .vis-style-grid { grid-template-columns: 1fr; }
   .vis-add-grid { grid-template-columns: 1fr 1fr; }
 }
+.thumb-external { flex-direction: column; gap: 6px; font-weight: 600; color: var(--muted); background: linear-gradient(135deg, var(--navy-50), #fff); }
+.thumb-external svg { width: 30px; height: 30px; color: var(--accent-ink); }
+.site-note { margin: 0 16px 8px; }

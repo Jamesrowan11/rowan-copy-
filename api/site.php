@@ -18,6 +18,9 @@ require_csrf();
 
 $site = owned_site((int) ($_POST['site_id'] ?? 0), $user);
 $siteId = (int) $site['id'];
+if (site_is_external($site) && ($_POST['action'] ?? '') !== 'delete') {
+    json_out(['error' => 'This website is custom-built and managed by the Rowan Copy team. Contact us for changes.'], 422);
+}
 $pdo = db();
 
 switch ($_POST['action'] ?? '') {
@@ -182,7 +185,7 @@ switch ($_POST['action'] ?? '') {
             'version' => ['id' => $vid, 'instruction' => $label, 'created_at' => gmdate('Y-m-d H:i:s')]]);
 
     case 'duplicate':
-        $count = $pdo->prepare('SELECT COUNT(*) FROM sites WHERE user_id = ?');
+        $count = $pdo->prepare('SELECT COUNT(*) FROM sites WHERE user_id = ? AND external_url IS NULL');
         $count->execute([$user['id']]);
         if ((int) $count->fetchColumn() >= max_sites($user)) {
             json_out(['error' => 'Your plan includes ' . max_sites($user) . ' website(s). Upgrade on the Billing page for more.'], 422);

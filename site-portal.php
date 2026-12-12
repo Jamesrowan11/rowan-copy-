@@ -6,6 +6,9 @@ require __DIR__ . '/lib/layout.php';
 
 $user = require_login();
 $site = owned_site((int) ($_GET['id'] ?? 0), $user);
+if (site_is_external($site)) {
+    redirect('dashboard.php');
+}
 $back = 'site-portal.php?id=' . $site['id'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

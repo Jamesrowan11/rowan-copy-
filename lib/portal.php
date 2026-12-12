@@ -238,6 +238,9 @@ function site_status(array $s): array
     if (!empty($s['taken_down'])) {
         return ['down', 'Taken down'];
     }
+    if (!empty($s['external_url'])) {
+        return ['live', 'Custom-built · live'];
+    }
     if (!$s['published_version_id']) {
         return ['draft', 'Draft'];
     }
