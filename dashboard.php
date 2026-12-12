@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = post_str('name', 80);
     $brief = post_str('brief', 4000);
 
-    $count = db()->prepare('SELECT COUNT(*) FROM sites WHERE user_id = ?');
+    $count = db()->prepare('SELECT COUNT(*) FROM sites WHERE user_id = ? AND external_url IS NULL');
     $count->execute([$user['id']]);
 
     $blank = ($_POST['mode'] ?? '') === 'blank';
@@ -53,7 +53,7 @@ foreach ($daily as $days) {
     $thisMonth += array_sum(array_slice($days, 30));
     $lastMonth += array_sum(array_slice($days, 0, 30));
 }
-$canBuild = count($sites) < max_sites($user);
+$canBuild = count(array_filter($sites, fn ($x) => empty($x['external_url']))) < max_sites($user);
 
 // Recent activity: form messages, AI and hand edits, domains connected.
 $activity = [];
@@ -158,6 +158,29 @@ page_header('My sites');
   </div>
   <div class="sites">
     <?php foreach ($sites as $s): [$mod, $label] = site_status($s); $live = $s['published_version_id'] && empty($s['taken_down']); ?>
+      <?php if (site_is_external($s)): $host = preg_replace('#^https?://(www\.)?#', '', (string) $s['external_url']); ?>
+      <article class="card site site-external" data-site="<?= (int) $s['id'] ?>">
+        <a class="site-thumb" href="<?= h($s['external_url']) ?>" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+          <span class="thumb-empty thumb-external"><?= icon('globe') ?><span><?= h($host) ?></span></span>
+          <span class="status status-live"><i></i><?= h($label) ?></span>
+        </a>
+        <div class="site-body">
+          <div class="site-info">
+            <h3><a href="<?= h($s['external_url']) ?>" target="_blank" rel="noopener"><?= h($s['name']) ?></a></h3>
+            <span class="muted small site-url"><?= h($host) ?></span>
+          </div>
+          <div class="site-visits">
+            <?= sparkline(array_slice($daily[(int) $s['id']], 30)) ?>
+            <span class="muted small"><?= number_format((int) $s['views30']) ?> visits · 30d</span>
+          </div>
+        </div>
+        <p class="muted small site-note">Custom-built and hosted by the Rowan Copy team.</p>
+        <div class="site-actions">
+          <a class="btn btn-sm" href="<?= h($s['external_url']) ?>" target="_blank" rel="noopener"><?= icon('external') ?> Visit site</a>
+          <a class="btn btn-sm btn-ghost" href="<?= h(cfg('support_email', '') ? 'mailto:' . cfg('support_email') . '?subject=' . rawurlencode('Change to ' . $host) : base_url('contact.php')) ?>"><?= icon('pencil') ?> Ask for a change</a>
+        </div>
+      </article>
+      <?php continue; endif; ?>
       <article class="card site" data-site="<?= (int) $s['id'] ?>">
         <a class="site-thumb" href="<?= h(base_url('editor.php?id=' . $s['id'])) ?>" tabindex="-1" aria-hidden="true">
           <?php if ($s['current_version_id']): ?>

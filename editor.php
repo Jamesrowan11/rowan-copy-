@@ -4,6 +4,10 @@ require __DIR__ . '/lib/layout.php';
 
 $user = require_login();
 $site = owned_site((int) ($_GET['id'] ?? 0), $user);
+if (site_is_external($site)) {
+    flash($site['name'] . ' is custom-built and managed by the Rowan Copy team. Contact us for changes.');
+    redirect('dashboard.php');
+}
 
 $html = '';
 if ($site['current_version_id']) {

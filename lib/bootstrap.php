@@ -263,6 +263,9 @@ function migrate(PDO $pdo): void
     add_column($pdo, 'users', 'mail_subscription_status', 'TEXT');
     add_column($pdo, 'users', 'mail_billing_from', 'TEXT'); // when billing old accounts starts (UTC)
     $pdo->exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    // Outside websites: custom-built sites hosted elsewhere (e.g. rowanheatingandair.com),
+    // listed in the customer's account with visitor stats but not edited here.
+    add_column($pdo, 'sites', 'external_url', 'TEXT');
     // Portal add-on (lib/clientportal.php): one subscription per website, and the
     // staff and clients who can sign in to that website's portal.
     add_column($pdo, 'sites', 'portal_subscription_id', 'TEXT');
@@ -625,7 +628,16 @@ function uploads_dir(int $siteId): string
 /** Public address of a site: its custom domain if connected, otherwise /s/slug. */
 function public_url(array $site): string
 {
+    if (!empty($site['external_url'])) {
+        return (string) $site['external_url'];
+    }
     return !empty($site['custom_domain']) ? 'https://' . $site['custom_domain'] : site_url($site['slug']);
+}
+
+/** A custom-built website hosted elsewhere, listed here (not editable with the builder). */
+function site_is_external(array $site): bool
+{
+    return !empty($site['external_url']);
 }
 
 /** Fill in the placeholders the AI puts in generated HTML. */

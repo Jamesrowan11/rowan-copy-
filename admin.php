@@ -6,7 +6,7 @@ require __DIR__ . '/lib/layout.php';
 
 $user = require_staff();
 $isAdmin = is_admin($user);
-const ADMIN_ONLY_ACTIONS = ['suspend', 'unsuspend', 'set_limit', 'set_plan', 'takedown', 'restore_site', 'delete_user', 'delete_spam'];
+const ADMIN_ONLY_ACTIONS = ['suspend', 'unsuspend', 'set_limit', 'set_plan', 'takedown', 'restore_site', 'delete_user', 'delete_spam', 'link_external', 'unlink_external'];
 
 $resetLink = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -29,6 +29,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     switch ($action) {
+        case 'link_external':
+            $email = strtolower(trim((string) ($_POST['email'] ?? '')));
+            $siteName = mb_substr(trim((string) ($_POST['site_name'] ?? '')), 0, 80);
+            $url = strtolower(trim((string) ($_POST['url'] ?? '')));
+            $url = preg_match('#^https?://#', $url) ? $url : 'https://' . $url;
+            $host = preg_replace("/^www\\./", "", (string) parse_url($url, PHP_URL_HOST));
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $siteName === '' || !preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/', $host)) {
+                flash('Enter the customer\'s email, a name for the website, and its address (like rowanheatingandair.com).', 'err');
+                break;
+            }
+            $url = 'https://' . preg_replace('/^www\./', '', $host);
+            $dupe = $pdo->prepare('SELECT 1 FROM sites WHERE external_url = ?');
+            $dupe->execute([$url]);
+            if ($dupe->fetchColumn()) {
+                flash("$host is already linked to an account.", 'err');
+                break;
+            }
+            $t = $pdo->prepare('SELECT id, name FROM users WHERE email = ?');
+            $t->execute([$email]);
+            $owner = $t->fetch();
+            $newAccount = false;
+            if (!$owner) {
+                $ownerName = mb_substr(trim((string) ($_POST['owner_name'] ?? '')), 0, 100) ?: strtok($email, '@');
+                $pdo->prepare('INSERT INTO users (email, name, password_hash, email_verified_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)')
+                    ->execute([$email, $ownerName, password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT)]);
+                $owner = ['id' => (int) $pdo->lastInsertId(), 'name' => $ownerName];
+                $newAccount = true;
+            }
+            $pdo->prepare('INSERT INTO sites (user_id, name, slug, brief, external_url) VALUES (?, ?, ?, ?, ?)')
+                ->execute([$owner['id'], $siteName, unique_slug($siteName), '', $url]);
+            if ($newAccount) {
+                send_email($email, 'Your Rowan Copy account',
+                    "Hi {$owner['name']},\n\nWe've set up a Rowan Copy account for you, where you can see $siteName ($host), its visitors, and everything else we manage for you.\n\n"
+                    . "Choose your password here (the link works for 7 days):\n" . base_url('reset.php?token=' . create_token((int) $owner['id'], 'reset', 7 * 86400)) . "\n\nThen sign in any time at " . base_url('login.php') . " with $email.\n\n- Rowan Copy\n");
+            }
+            flash("$host now shows in $email's account" . ($newAccount ? ' (new account; we emailed them a link to set a password)' : '') . '. Add the visit counter to the site to see its visitors.');
+            break;
+        case 'unlink_external':
+            $pdo->prepare('DELETE FROM sites WHERE id = ? AND external_url IS NOT NULL')->execute([$sid]);
+            flash('Outside website removed from the account.');
+            break;
         case 'delete_user':
             $t = $pdo->prepare('SELECT email, role FROM users WHERE id = ?');
             $t->execute([$uid]);
@@ -203,6 +244,25 @@ page_header('Admin');
       <?= admin_button('delete_spam', 'Delete them', [], 'Delete ' . count($spamAccounts) . ' likely spam accounts? This cannot be undone.') ?>
     </div>
   <?php endif; ?>
+  <?php if ($isAdmin): $externals = db()->query('SELECT s.id, s.name, s.external_url, u.email FROM sites s JOIN users u ON u.id = s.user_id WHERE s.external_url IS NOT NULL ORDER BY s.id')->fetchAll(); ?>
+  <div class="card">
+    <h2>Outside websites</h2>
+    <p class="muted small">Custom-built websites hosted elsewhere (like rowanheatingandair.com). They show in the customer's My sites with visitor stats, but can't be edited with the builder. If the email has no account yet, one is created and they're emailed a link to set a password.</p>
+    <?php foreach ($externals as $x): $xh = preg_replace('#^https://#', '', $x['external_url']); ?>
+      <p class="small"><strong><?= h($x['name']) ?></strong> · <?= h($xh) ?> · <?= h($x['email']) ?>
+        <?= admin_button('unlink_external', 'Remove', ['site_id' => $x['id']], 'Remove this outside website from the account?') ?><br>
+        <span class="muted">Visit counter for its pages: <code class="wrap">&lt;img src="<?= h(base_url('v.php?d=' . $xh)) ?>" alt="" width="1" height="1" style="position:absolute;opacity:0" referrerpolicy="origin"&gt;</code></span></p>
+    <?php endforeach; ?>
+    <form method="post" class="form-2"><?= csrf_field() ?><input type="hidden" name="action" value="link_external">
+      <label>Customer email <input type="email" name="email" required placeholder="theresarowan777@gmail.com"></label>
+      <label>Their name (only for a new account) <input name="owner_name" maxlength="100"></label>
+      <label>Website name <input name="site_name" required maxlength="80" placeholder="Rowan Heating &amp; Air"></label>
+      <label>Website address <input name="url" required placeholder="rowanheatingandair.com"></label>
+      <button class="btn btn-sm">Link website</button>
+    </form>
+  </div>
+  <?php endif; ?>
+
   <h2>Customers</h2>
   <div class="table-wrap"><table>
     <tr><th>Name</th><th>Email</th><th>Plan</th><th>Joined</th><th>Sites</th><th>AI runs / limit</th><th>Actions</th></tr>

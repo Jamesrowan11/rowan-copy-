@@ -17,6 +17,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 require_csrf();
 
 $site = owned_site((int) ($_POST['site_id'] ?? 0), $user);
+if (site_is_external($site)) {
+    http_response_code(422);
+    exit('This website is custom-built and managed by the Rowan Copy team.');
+}
 $instruction = post_str('instruction', 4000);
 $isCreate = !$site['current_version_id'] || ($_POST['mode'] ?? '') === 'rebuild';
 
