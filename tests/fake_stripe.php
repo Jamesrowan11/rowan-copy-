@@ -41,6 +41,11 @@ if ($path === '/v1/webhook_endpoints' && $m === 'GET') {
 } elseif ($path === '/v1/customers' && $m === 'POST') {
     $out = ['id' => 'cus_1', 'object' => 'customer'];
 } elseif (preg_match('#^/v1/customers/(\w+)$#', $path, $mm)) {
+    if (!isset($db['customers'][$mm[1]])) {
+        http_response_code(404);
+        echo json_encode(['error' => ['type' => 'invalid_request_error', 'code' => 'resource_missing', 'message' => 'No such customer']]);
+        exit;
+    }
     $out = $db['customers'][$mm[1]];
 } elseif ($path === '/v1/checkout/sessions' && $m === 'POST') {
     $cs = $id('cs');

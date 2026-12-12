@@ -32,9 +32,9 @@ function run(string $tmp, int $port, string $key, string $code): string
 
 // Old account: a customer with a plan subscription and a cached mail price.
 run($tmp, $port, 'sk_test_old', <<<'PHP'
+stripe(); // the site has already been talking to the old account
 db()->exec("INSERT INTO users (email, name, password_hash, plan, plan_source, stripe_customer_id, stripe_subscription_id, subscription_status)
     VALUES ('pat@example.com', 'Pat', 'x', 'starter', 'stripe', 'cus_old', 'sub_old', 'active')");
-stripe();
 kv_set('stripe_price:rc_mail_lite_300', 'price_old');
 PHP);
 $out = run($tmp, $port, 'sk_test_old', 'stripe(); echo kv_get("stripe_price:rc_mail_lite_300"), "|", db()->query("SELECT stripe_customer_id FROM users")->fetchColumn();');
@@ -55,6 +55,17 @@ check('plan is kept', ($r['user']['plan'] ?? '') === 'starter');
 check('old subscription listed for admin', count($r['old'] ?? []) === 1 && $r['old'][0]['value'] === 'sub_old' && $r['old'][0]['email'] === 'pat@example.com');
 $out = run($tmp, $port, 'sk_test_new', 'stripe(); echo db()->query("SELECT COUNT(*) FROM stripe_old_ids")->fetchColumn();');
 check('runs only once per switch', trim($out) === '2');
+
+// Key swapped before the site ever recorded an account: a saved customer that the new
+// account doesn't have means the IDs are old.
+exec('rm -rf ' . escapeshellarg("$tmp/data"));
+run($tmp, $port, 'sk_test_x', 'db()->exec("INSERT INTO users (email, name, password_hash, stripe_customer_id, stripe_subscription_id) VALUES (\'q@example.com\', \'Q\', \'x\', \'cus_gone\', \'sub_gone\')");');
+$out = run($tmp, $port, 'sk_test_other', 'stripe(); echo json_encode(db()->query("SELECT stripe_customer_id FROM users")->fetchColumn());');
+check('unrecorded old IDs are detected', trim($out) === 'null');
+exec('rm -rf ' . escapeshellarg("$tmp/data"));
+run($tmp, $port, 'sk_test_x', 'db()->exec("INSERT INTO users (email, name, password_hash, stripe_customer_id) VALUES (\'r@example.com\', \'R\', \'x\', \'cus_1\')");');
+$out = run($tmp, $port, 'sk_test_other2', 'stripe(); echo json_encode(db()->query("SELECT stripe_customer_id FROM users")->fetchColumn());');
+check('customers that exist in the account are kept', trim($out) === '"cus_1"');
 
 proc_terminate($server);
 exec('rm -rf ' . escapeshellarg($tmp));

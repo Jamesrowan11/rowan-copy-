@@ -132,6 +132,22 @@ function stripe_account_guard(\Stripe\StripeClient $client): void
         return; // Stripe unreachable or key wrong: try again on the next request.
     }
     $before = kv_get('stripe_account');
+    if ($before === '') {
+        // Never recorded (the key was swapped before this check existed): see whether a
+        // saved customer exists in this account; if not, the saved IDs are from another one.
+        $any = (string) db()->query("SELECT stripe_customer_id FROM users WHERE stripe_customer_id IS NOT NULL AND stripe_customer_id != '' LIMIT 1")->fetchColumn();
+        if ($any !== '') {
+            try {
+                $client->customers->retrieve($any);
+            } catch (\Stripe\Exception\InvalidRequestException $e) {
+                if ($e->getStripeCode() === 'resource_missing') {
+                    $before = 'unknown (before ' . $account . ')';
+                }
+            } catch (\Throwable $e) {
+                return; // try again on the next request
+            }
+        }
+    }
     if ($before !== '' && $before !== $account) {
         stripe_forget_account($before);
     }
