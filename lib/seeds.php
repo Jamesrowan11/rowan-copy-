@@ -29,6 +29,15 @@ function run_seeds(): void
             error_log('Rowan Copy seed rowanhvac-v2: ' . $e->getMessage());
         }
     }
+    if (PHP_SAPI !== 'cli' && str_starts_with(kv_get('seed:rowanhvac-v2'), 'done') && kv_get('seed:rowanhvac-hero') === '') {
+        kv_set('seed:rowanhvac-hero', 'running ' . gmdate('c')); // one request only
+        try {
+            kv_set('seed:rowanhvac-hero', seed_rowanhvac_team_photo() . ' ' . gmdate('c'));
+        } catch (Throwable $e) {
+            kv_set('seed:rowanhvac-hero', 'failed ' . gmdate('c') . ': ' . $e->getMessage());
+            error_log('Rowan Copy seed rowanhvac-hero: ' . $e->getMessage());
+        }
+    }
     if (PHP_SAPI === 'cli' || kv_get('seed:rowanhvac') !== '') {
         return;
     }
@@ -117,4 +126,49 @@ function seed_rowanhvac_redesign(): string
         ->execute([(int) $pdo->lastInsertId(), (int) $siteId]);
     $pdo->commit();
     return 'done';
+}
+
+/**
+ * Puts the Rowan team photo in the hero of the new-design draft. Only the hero
+ * section and the design's style block are swapped, so any other edits Theresa
+ * made to the draft are kept. Saved as a new version; the live site is untouched.
+ */
+function seed_rowanhvac_team_photo(): string
+{
+    $pdo = db();
+    $t = $pdo->prepare('SELECT s.id, v.html FROM sites s JOIN versions v ON v.id = s.current_version_id WHERE s.slug = ?');
+    $t->execute([SEED_ROWANHVAC['slug']]);
+    $row = $t->fetch();
+    if (!$row) {
+        return 'skipped (no site)';
+    }
+    $new = (string) file_get_contents(__DIR__ . '/seeds/rowanheatingandair-v2.html');
+    $html = rowanhvac_swap_part((string) $row['html'], $new, '<section class="hero">', '</section>');
+    if ($html === null) {
+        return 'skipped (draft has no new-design hero)';
+    }
+    $html = rowanhvac_swap_part($html, $new, "<style>\n:root{--navy:#0f2338", '</style>') ?? $html;
+    $pdo->beginTransaction();
+    $pdo->prepare('INSERT INTO versions (site_id, html, instruction) VALUES (?, ?, ?)')
+        ->execute([(int) $row['id'], $html, 'Team photo on the home page (draft): click Publish to make it live']);
+    $pdo->prepare('UPDATE sites SET current_version_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+        ->execute([(int) $pdo->lastInsertId(), (int) $row['id']]);
+    $pdo->commit();
+    return 'done';
+}
+
+/** Replaces the part of $html from $start to the next $end with the same part of $from. */
+function rowanhvac_swap_part(string $html, string $from, string $start, string $end): ?string
+{
+    $a = strpos($html, $start);
+    $b = strpos($from, $start);
+    if ($a === false || $b === false) {
+        return null;
+    }
+    $ae = strpos($html, $end, $a);
+    $be = strpos($from, $end, $b);
+    if ($ae === false || $be === false) {
+        return null;
+    }
+    return substr($html, 0, $a) . substr($from, $b, $be - $b) . substr($html, $ae);
 }
