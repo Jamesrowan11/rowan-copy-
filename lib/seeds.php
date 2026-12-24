@@ -38,6 +38,15 @@ function run_seeds(): void
             error_log('Rowan Copy seed rowanhvac-hero: ' . $e->getMessage());
         }
     }
+    if (PHP_SAPI !== 'cli' && str_starts_with(kv_get('seed:rowanhvac-hero'), 'done') && kv_get('seed:rowanhvac-hero-publish') === '') {
+        kv_set('seed:rowanhvac-hero-publish', 'running ' . gmdate('c')); // one request only
+        try {
+            kv_set('seed:rowanhvac-hero-publish', seed_rowanhvac_publish_team_photo() . ' ' . gmdate('c'));
+        } catch (Throwable $e) {
+            kv_set('seed:rowanhvac-hero-publish', 'failed ' . gmdate('c') . ': ' . $e->getMessage());
+            error_log('Rowan Copy seed rowanhvac-hero-publish: ' . $e->getMessage());
+        }
+    }
     if (PHP_SAPI === 'cli' || kv_get('seed:rowanhvac') !== '') {
         return;
     }
@@ -171,4 +180,24 @@ function rowanhvac_swap_part(string $html, string $from, string $start, string $
         return null;
     }
     return substr($html, 0, $a) . substr($from, $b, $be - $b) . substr($html, $ae);
+}
+
+/**
+ * Publishes the team-photo draft (staff asked for it to go live). Only if the
+ * site's current draft is still that version, so nothing else Theresa is working
+ * on gets published.
+ */
+function seed_rowanhvac_publish_team_photo(): string
+{
+    $pdo = db();
+    $t = $pdo->prepare('SELECT s.id, s.current_version_id, v.instruction, v.html FROM sites s JOIN versions v ON v.id = s.current_version_id WHERE s.slug = ?');
+    $t->execute([SEED_ROWANHVAC['slug']]);
+    $row = $t->fetch();
+    if (!$row || !str_starts_with((string) $row['instruction'], 'Team photo on the home page') || !str_contains((string) $row['html'], 'class="team"')) {
+        return 'skipped (draft is not the team-photo version)';
+    }
+    $pdo->prepare('UPDATE sites SET published_version_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+        ->execute([(int) $row['current_version_id'], (int) $row['id']]);
+    $err = sync_site_hosting((int) $row['id']);
+    return $err ? 'done (hosting: ' . $err . ')' : 'done';
 }
