@@ -20,6 +20,15 @@ function run_seeds(): void
         kv_set('seed:rowanhvac-nobadge', 'done ' . gmdate('c'));
         db()->prepare('UPDATE sites SET hide_badge = 1 WHERE slug = ?')->execute([SEED_ROWANHVAC['slug']]);
     }
+    if (PHP_SAPI !== 'cli' && kv_get('seed:rowanhvac') !== '' && kv_get('seed:rowanhvac-v2') === '') {
+        kv_set('seed:rowanhvac-v2', 'running ' . gmdate('c')); // one request only
+        try {
+            kv_set('seed:rowanhvac-v2', seed_rowanhvac_redesign() . ' ' . gmdate('c'));
+        } catch (Throwable $e) {
+            kv_set('seed:rowanhvac-v2', 'failed ' . gmdate('c') . ': ' . $e->getMessage());
+            error_log('Rowan Copy seed rowanhvac-v2: ' . $e->getMessage());
+        }
+    }
     if (PHP_SAPI === 'cli' || kv_get('seed:rowanhvac') !== '') {
         return;
     }
@@ -83,4 +92,29 @@ function seed_rowanhvac(): void
         . "$link at " . base_url('login.php') . " with {$s['email']}, open the website, and click \"Edit on the page\" to change text, photos and more. "
         . "When you click Publish, rowanheatingandair.com updates within about a minute.\n\n"
         . "How-to guides: " . help_url('visual') . "\n\n- Rowan Copy\n");
+}
+
+/**
+ * The new Rowan Heating & Air design (lib/seeds/rowanheatingandair-v2.html) goes into
+ * Theresa's site as an unpublished draft: she sees it in the editor, and the live
+ * site keeps the published version until she clicks Publish. Her earlier versions
+ * stay in the site's history, so she can go back.
+ */
+function seed_rowanhvac_redesign(): string
+{
+    $pdo = db();
+    $t = $pdo->prepare('SELECT id FROM sites WHERE slug = ?');
+    $t->execute([SEED_ROWANHVAC['slug']]);
+    $siteId = $t->fetchColumn();
+    if ($siteId === false) {
+        return 'skipped (no site)';
+    }
+    $html = (string) file_get_contents(__DIR__ . '/seeds/rowanheatingandair-v2.html');
+    $pdo->beginTransaction();
+    $pdo->prepare('INSERT INTO versions (site_id, html, instruction) VALUES (?, ?, ?)')
+        ->execute([(int) $siteId, $html, 'New design (draft): click Publish to make it live']);
+    $pdo->prepare('UPDATE sites SET current_version_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+        ->execute([(int) $pdo->lastInsertId(), (int) $siteId]);
+    $pdo->commit();
+    return 'done';
 }
