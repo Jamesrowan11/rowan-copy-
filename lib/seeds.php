@@ -47,6 +47,15 @@ function run_seeds(): void
             error_log('Rowan Copy seed rowanhvac-hero-publish: ' . $e->getMessage());
         }
     }
+    if (PHP_SAPI !== 'cli' && kv_get('seed:rowanhvac') !== '' && kv_get('seed:rowanhvac-area-brands') === '') {
+        kv_set('seed:rowanhvac-area-brands', 'running ' . gmdate('c')); // one request only
+        try {
+            kv_set('seed:rowanhvac-area-brands', seed_rowanhvac_area_brands() . ' ' . gmdate('c'));
+        } catch (Throwable $e) {
+            kv_set('seed:rowanhvac-area-brands', 'failed ' . gmdate('c') . ': ' . $e->getMessage());
+            error_log('Rowan Copy seed rowanhvac-area-brands: ' . $e->getMessage());
+        }
+    }
     if (PHP_SAPI === 'cli' || kv_get('seed:rowanhvac') !== '') {
         return;
     }
@@ -200,4 +209,91 @@ function seed_rowanhvac_publish_team_photo(): string
         ->execute([(int) $row['current_version_id'], (int) $row['id']]);
     $err = sync_site_hosting((int) $row['id']);
     return $err ? 'done (hosting: ' . $err . ')' : 'done';
+}
+
+/**
+ * Rowan Heating & Air's wording update (requested by staff): they service every
+ * brand but install only Bosch and Goodman, and serve mainly Washington, DC, plus
+ * all of Howard County and Carroll County. Exact text swaps, so anything else
+ * Theresa changed is kept. Applied to the published page (and published), and to
+ * her unpublished draft too if she has one.
+ */
+function rowanhvac_area_brand_swaps(): array
+{
+    return [
+        'HVAC in Highland &amp; Howard County, MD' => 'HVAC in Washington, DC, Howard &amp; Carroll County',
+        'Family-owned and operated in Howard County since 1958: honest, dependable heating and cooling for Highland, Fulton, Clarksville, and surrounding Maryland communities.'
+            => 'Family-owned since 1958: honest, dependable heating and cooling for Washington, DC, Howard County and Carroll County. We service all makes and install Bosch and Goodman systems.',
+        'Reliable heating &amp; cooling for Highland and Howard County. Family-owned since 1958.'
+            => 'Reliable heating &amp; cooling for Washington, DC, Howard County and Carroll County. Family-owned since 1958.',
+        'Trane · Carrier · WaterFurnace' => 'Service all brands · Install Bosch &amp; Goodman',
+        'Trusted by Howard County families' => 'Trusted by DC &amp; Maryland families',
+        'Over 65 years of heating &amp; cooling in Highland and Howard County'
+            => 'Over 65 years of heating &amp; cooling in Washington, DC, Howard County and Carroll County',
+        'Serving Highland &amp; Howard County since 1958' => 'Serving Washington, DC, Howard &amp; Carroll County since 1958',
+        'Heating &amp; Cooling Experts in Howard County' => 'Heating &amp; Cooling Experts in DC &amp; Maryland',
+        'that has kept Howard County homes comfortable since 1958.'
+            => 'that has kept homes comfortable since 1958. Today we serve mainly Washington, DC, plus all of Howard County and Carroll County.',
+        'We install and service Trane, Carrier and WaterFurnace systems.'
+            => 'We service every make and model, and install Bosch and Goodman systems.',
+        'Howard County families trust Rowan' => 'Families across DC, Howard County and Carroll County trust Rowan',
+        'a family that has served Howard County for three generations.' => 'a family that has served the area for three generations.',
+        'Three generations of honest, dependable service to Howard County families.' => 'Three generations of honest, dependable service to local families.',
+        '<h3>Trane, Carrier &amp; WaterFurnace</h3>' => '<h3>All Brands Serviced</h3>',
+        'We install and service the brands we trust.' => 'We service every make and model, and install Bosch and Goodman.',
+        'we keep Howard County families comfortable.' => 'we keep families in DC, Howard County and Carroll County comfortable.',
+        '<span>Highland</span><span>Clarksville</span><span>Fulton</span><span>Dayton</span><span>Maple Lawn</span><span>Howard County</span>'
+            => '<span>Washington, DC</span><span>Howard County</span><span>Carroll County</span>',
+        '<li>Highland</li><li>Clarksville</li><li>Fulton</li><li>Dayton</li><li>Maple Lawn</li><li>Howard County</li>'
+            => '<li>Washington, DC</li><li>Howard County</li><li>Carroll County</li>',
+        // Slide-in animations start off to the side; don't let phones scroll sideways.
+        '*{box-sizing:border-box}html{scroll-behavior:smooth}' => '*{box-sizing:border-box}html{scroll-behavior:smooth}body{overflow-x:clip}',
+    ];
+}
+
+/** Returns [new html, number of swaps made]. */
+function rowanhvac_apply_area_brands(string $html): array
+{
+    $n = 0;
+    foreach (rowanhvac_area_brand_swaps() as $from => $to) {
+        $html = str_replace($from, $to, $html, $count);
+        $n += $count;
+    }
+    return [$html, $n];
+}
+
+function seed_rowanhvac_area_brands(): string
+{
+    $pdo = db();
+    $t = $pdo->prepare('SELECT id, current_version_id, published_version_id FROM sites WHERE slug = ?');
+    $t->execute([SEED_ROWANHVAC['slug']]);
+    $site = $t->fetch();
+    if (!$site || !$site['published_version_id']) {
+        return 'skipped (no published site)';
+    }
+    $get = $pdo->prepare('SELECT html FROM versions WHERE id = ?');
+    $add = $pdo->prepare('INSERT INTO versions (site_id, html, instruction) VALUES (?, ?, ?)');
+    $siteId = (int) $site['id'];
+    $pub = (int) $site['published_version_id'];
+    $cur = (int) $site['current_version_id'];
+
+    $pdo->beginTransaction();
+    $get->execute([$pub]);
+    [$html, $n] = rowanhvac_apply_area_brands((string) $get->fetchColumn());
+    $add->execute([$siteId, $html, 'Service area and brands updated (DC, Howard and Carroll County; install Bosch and Goodman)']);
+    $newPub = (int) $pdo->lastInsertId();
+    $newCur = $newPub;
+    $draftNote = '';
+    if ($cur && $cur !== $pub) {
+        $get->execute([$cur]);
+        [$draft, $dn] = rowanhvac_apply_area_brands((string) $get->fetchColumn());
+        $add->execute([$siteId, $draft, 'Service area and brands updated in your draft (not published)']);
+        $newCur = (int) $pdo->lastInsertId();
+        $draftNote = ", draft $dn";
+    }
+    $pdo->prepare('UPDATE sites SET published_version_id = ?, current_version_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+        ->execute([$newPub, $newCur, $siteId]);
+    $pdo->commit();
+    $err = sync_site_hosting($siteId);
+    return "done ($n swaps$draftNote)" . ($err ? " (hosting: $err)" : '');
 }
